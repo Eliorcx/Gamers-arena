@@ -20,14 +20,12 @@
 # - In-app invitation popup via polling while Mini App is open
 # - Telegram invitation notification with OPEN INVITATION button if app is closed
 # - Accept/deny invitations
-# - Solo Tic-Tac-Toe with a real clickable 3x3 board and difficulty levels
-# - Playable Bike Race canvas with steering, accelerate, brake, rival bikes,
-#   rough road patches and obstacles
-# - +10 points for a completed win (one-time server-side award)
-# - Group announcement for completed game results
-#
-# The other requested games are listed in Arena but marked "Coming soon";
-# they are not falsely represented as playable in this first code release.
+# - Solo Tic-Tac-Toe with a clickable 3x3 board and difficulty levels
+# - Bike Race with responsive canvas, steering, acceleration, obstacles and finish line
+# - Riddles, audio Spelling Bee, General Knowledge, RPS, number, word, dice, math,
+#   memory, mystery and emoji challenges, each with a 10-second round timer
+# - SQLite profiles, points, wins/losses, invitations and leaderboard
+# - Group announcements for completed game results
 
 import asyncio
 import hashlib
@@ -107,7 +105,7 @@ input{width:100%;background:#08192d;border:1px solid #345071;color:white;padding
 .invitebox{border:1px solid #3b6594;background:#0c1e35;border-radius:15px;padding:14px;margin:10px 0}
 .toast{position:fixed;top:14px;left:5%;width:90%;z-index:30;background:#1a3a60;border:1px solid #6ca9f9;border-radius:14px;padding:14px;box-shadow:0 10px 35px #0009;display:none}
 .toast.show{display:block}.toast button{margin-top:8px}
-#raceCanvas{width:100%;height:440px;background:#294e3a;border-radius:16px;display:block;touch-action:none}
+#raceCanvas{width:100%;height:440px;background:#294e3a;border-radius:16px;display:block;touch-action:none;border:2px solid #527b60}
 .race-controls{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:10px}
 .control{padding:19px 8px;border-radius:15px;font-size:14px;font-weight:900;touch-action:none;user-select:none}
 .steer{background:#24558b}.accelerate{background:#16834d}.brake{background:#a33b36}
@@ -174,7 +172,7 @@ input{width:100%;background:#08192d;border:1px solid #345071;color:white;padding
 <section id="race" class="page">
   <button class="back" onclick="stopRace();go('dashboard')">← Back to Dashboard</button>
   <h2>🏍️ Bike Race</h2>
-  <div class="panel"><div class="row"><div><span class="muted">SPEED</span><b id="speed" style="display:block;font-size:22px">0 km/h</b></div><div><span class="muted">DISTANCE</span><b id="distance" style="display:block;font-size:22px">0 m</b></div></div></div>
+  <div class="panel"><div class="row"><div><span class="muted">SPEED</span><b id="speed" style="display:block;font-size:22px">0 km/h</b></div><div><span class="muted">DISTANCE</span><b id="distance" style="display:block;font-size:22px">0 / 500 m</b></div></div><p class="muted">Use LEFT and RIGHT to avoid obstacles. Hold ACCELERATE to move faster. Reach 500 m to finish.</p></div>
   <canvas id="raceCanvas" width="360" height="520"></canvas>
   <div class="race-controls">
     <button class="control steer" id="leftBtn">⬅ LEFT</button>
@@ -198,12 +196,12 @@ const initData=tg?.initData||'';
 let profile=null,selectedTarget=null,currentGame=null,level='easy',tttBoard=Array(9).fill(''),tttTurn='X',tttBusy=false;
 const games=[
  ['Tic-Tac-Toe','❎','Playable now'],['Bike Race','🏍️','Playable now'],
- ['Riddles','🧩','Coming soon'],['Spelling Bee','🎧','Coming soon'],
- ['General Knowledge','🧠','Coming soon'],['Rock Paper Scissors','✊','Coming soon'],
- ['Guess the Number','🔢','Coming soon'],['Word Puzzle','🔤','Coming soon'],
- ['Dice Game','🎲','Coming soon'],['Math Challenge','➗','Coming soon'],
- ['Memory Challenge','🧠','Coming soon'],['Mystery Challenge','🕵️','Coming soon'],
- ['Emoji Guessing','😎','Coming soon'],['Word Game','📚','Coming soon']
+ ['Riddles','🧩','10-second challenge'],['Spelling Bee','🎧','Listen and spell'],
+ ['General Knowledge','🧠','10-second quiz'],['Rock Paper Scissors','✊','Play a round'],
+ ['Guess the Number','🔢','Find the number'],['Word Puzzle','🔤','Unscramble it'],
+ ['Dice Game','🎲','Roll to win'],['Math Challenge','➗','Solve quickly'],
+ ['Memory Challenge','🧠','Remember the sequence'],['Mystery Challenge','🕵️','Solve the clue'],
+ ['Emoji Guessing','😎','Guess the phrase'],['Word Game','📚','Find the word']
 ];
 function go(page){document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));document.getElementById(page).classList.add('active');document.querySelectorAll('.nav').forEach(n=>n.classList.toggle('active',n.dataset.page===page));if(page==='leaderboard')loadLeaderboard();if(page==='invite')loadInvites();if(page==='dashboard')loadProfile();window.scrollTo(0,0)}
 function toast(msg){const t=document.getElementById('toast');t.innerHTML=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),9000)}
@@ -212,7 +210,7 @@ function showError(e){toast('⚠️ '+e.message)}
 async function loadProfile(){try{profile=await api('/api/profile');document.getElementById('points').textContent=profile.points;document.getElementById('wins').textContent=profile.wins;document.getElementById('losses').textContent=profile.losses;document.getElementById('specialId').textContent=profile.special_id;document.getElementById('inviteLink').value=profile.invite_link}catch(e){showError(e)}}
 async function copyId(){try{await navigator.clipboard.writeText(profile.special_id);toast('Special User ID copied!')}catch(e){if(tg?.showPopup)tg.showPopup({message:'Your ID: '+profile.special_id});else toast('Your ID: '+profile.special_id)}}
 function renderGames(){document.getElementById('gamesGrid').innerHTML=games.map((g,i)=>`<button class="game" onclick="chooseGame(${i})"><span class="emoji">${g[1]}</span><b>${g[0]}</b><small>${g[2]}</small></button>`).join('')}
-function chooseGame(i){const g=games[i];if(i===0){startTicTacToe();return}if(i===1){go('race');startRace();return}toast(g[0]+' will be added in a later game update.');}
+function chooseGame(i){const g=games[i];if(i===0){startTicTacToe();return}if(i===1){go('race');startRace();return}startMiniGame(g[0]);}
 function startTicTacToe(){currentGame='Tic-Tac-Toe';tttBoard=Array(9).fill('');tttTurn='X';tttBusy=false;go('game');document.getElementById('gameContent').innerHTML=`<h2>❎ Tic-Tac-Toe</h2><p class="muted">Choose your difficulty.</p><div class="levels"><button class="level selected" onclick="setLevel('easy',this)">Easy</button><button class="level" onclick="setLevel('hard',this)">Hard</button><button class="level" onclick="setLevel('difficult',this)">Difficult</button></div><p class="muted" id="tttStatus">You are X. Tap a square to play.</p><div class="board" id="tttBoard"></div><button class="secondary" onclick="startTicTacToe()">New game</button>`;drawBoard()}
 function setLevel(l,el){level=l;document.querySelectorAll('.level').forEach(x=>x.classList.remove('selected'));el.classList.add('selected')}
 function drawBoard(){document.getElementById('tttBoard').innerHTML=tttBoard.map((v,i)=>`<button class="cell" onclick="tttMove(${i})">${v}</button>`).join('')}
@@ -229,20 +227,62 @@ async function loadInvites(){try{let r=await api('/api/invites');document.getEle
 function shareInvite(){if(!profile)return;const link=profile.invite_link;if(tg?.openTelegramLink)tg.openTelegramLink('https://t.me/share/url?url='+encodeURIComponent(link)+'&text='+encodeURIComponent('Join me on Gamers Arena!'));else navigator.clipboard.writeText(link).then(()=>toast('Invite link copied'))}
 async function poll(){try{let r=await api('/api/state');if(r.invitation){const x=r.invitation;toast(`<b>🎮 ${x.from_id} invited you to play ${x.game}!</b><br><button class="primary" onclick="answerInvite(${x.id},'accept')">AGREE</button><button class="secondary" onclick="answerInvite(${x.id},'deny')">DENY</button>`)} }catch(e){}}
 async function answerInvite(id,answer){try{let r=await api('/api/invitation/respond',{invite_id:id,answer});document.getElementById('toast').classList.remove('show');if(answer==='accept'){toast('Invitation accepted! Game room is ready.');go('arena')}else toast('Invitation declined.')}catch(e){showError(e)}}
-let race={running:false,speed:0,distance:0,lane:0,road:0,obstacles:[],rivals:[],last:0,raf:0};
+// All short solo games use a visible 10-second round timer.
+let miniTimer=null,miniSeconds=10,miniGameName='',miniAnswer='',miniFinished=false,miniSecret='';
+const riddles=[
+ {q:'What has keys but cannot open locks?',a:'piano'},
+ {q:'What gets wetter the more it dries?',a:'towel'},
+ {q:'What has a face and two hands but no arms or legs?',a:'clock'},
+ {q:'What can travel around the world while staying in one corner?',a:'stamp'}
+];
+const knowledge=[
+ {q:'Which planet is known as the Red Planet?',o:['Venus','Mars','Jupiter'],a:1},
+ {q:'How many sides does a hexagon have?',o:['5','6','8'],a:1},
+ {q:'What is the capital of Japan?',o:['Seoul','Tokyo','Beijing'],a:1},
+ {q:'Which gas do plants absorb?',o:['Oxygen','Carbon dioxide','Hydrogen'],a:1}
+];
+const wordBank=['PLANET','GARDEN','PYTHON','PUZZLE','ORANGE','BRIDGE'];
+function shuffleWord(w){let a=w.split('');for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}if(a.join('')===w)a.reverse();return a.join('')}
+function startMiniGame(name){miniGameName=name;miniFinished=false;miniSeconds=10;clearInterval(miniTimer);go('game');const box=document.getElementById('gameContent');let html=`<h2>${games.find(x=>x[0]===name)?.[1]||'🎮'} ${name}</h2><div class="panel"><b>Time left: <span id="miniTime">10</span>s</b><div style="height:8px;background:#263f5d;border-radius:8px;margin-top:8px;overflow:hidden"><div id="miniBar" style="height:8px;width:100%;background:#31b77b"></div></div></div><div id="miniQuestion" class="panel"></div><div id="miniFeedback" class="muted" style="margin-top:10px"></div><button class="secondary" onclick="startMiniGame('${name}')">New round</button>`;box.innerHTML=html;
+ const q=document.getElementById('miniQuestion');
+ if(name==='Riddles'){let x=riddles[Math.floor(Math.random()*riddles.length)];miniAnswer=x.a;q.innerHTML=`<h3>Solve this riddle</h3><p>${x.q}</p><input id="miniInput" placeholder="Your answer"><button class="primary" onclick="checkTextAnswer()">SUBMIT</button>`}
+ else if(name==='Spelling Bee'){miniAnswer=wordBank[Math.floor(Math.random()*wordBank.length)].toLowerCase();q.innerHTML=`<h3>🎧 Listen carefully</h3><p class="muted">The word will be spoken aloud. It will not be displayed.</p><button class="primary" onclick="speakBeeWord()">🔊 PLAY WORD</button><input id="miniInput" autocomplete="off" placeholder="Type the word you heard"><button class="primary" onclick="checkTextAnswer()">SUBMIT SPELLING</button>`;setTimeout(speakBeeWord,250)}
+ else if(name==='General Knowledge'){let x=knowledge[Math.floor(Math.random()*knowledge.length)];miniAnswer=String(x.a);q.innerHTML=`<h3>${x.q}</h3>${x.o.map((v,i)=>`<button class="primary" onclick="checkChoice('${i}')">${v}</button>`).join('')}`}
+ else if(name==='Rock Paper Scissors'){q.innerHTML='<h3>Choose your move</h3><div class="grid"><button class="game" onclick="playRPS(\'Rock\')">✊ Rock</button><button class="game" onclick="playRPS(\'Paper\')">✋ Paper</button><button class="game" onclick="playRPS(\'Scissors\')">✌️ Scissors</button></div>'}
+ else if(name==='Guess the Number'){miniSecret=String(1+Math.floor(Math.random()*10));q.innerHTML='<h3>Guess a number from 1 to 10</h3><input id="miniInput" type="number" min="1" max="10" placeholder="Your guess"><button class="primary" onclick="checkNumber()">GUESS</button>'}
+ else if(name==='Word Puzzle'||name==='Word Game'){let w=wordBank[Math.floor(Math.random()*wordBank.length)];miniAnswer=w.toLowerCase();q.innerHTML=`<h3>${name==='Word Puzzle'?'Unscramble this word':'Find the correct word'}</h3><div style="font-size:28px;font-weight:900;letter-spacing:5px;text-align:center;padding:16px">${shuffleWord(w)}</div><input id="miniInput" placeholder="Your answer"><button class="primary" onclick="checkTextAnswer()">SUBMIT</button>`}
+ else if(name==='Dice Game'){q.innerHTML='<h3>Roll your die. Get a higher number than the computer.</h3><button class="primary" onclick="rollDice()">🎲 ROLL DICE</button>'}
+ else if(name==='Math Challenge'){let a=2+Math.floor(Math.random()*18),b=2+Math.floor(Math.random()*12);miniAnswer=String(a+b);q.innerHTML=`<h3>What is ${a} + ${b}?</h3><input id="miniInput" type="number" placeholder="Your answer"><button class="primary" onclick="checkTextAnswer()">SUBMIT</button>`}
+ else if(name==='Memory Challenge'){let seq=Array.from({length:4},()=>1+Math.floor(Math.random()*9));miniAnswer=seq.join('');q.innerHTML=`<h3>Remember these numbers</h3><div id="memorySequence" style="font-size:34px;text-align:center;font-weight:900;padding:18px">${seq.join('  ')}</div><p class="muted">The numbers will disappear shortly.</p>`;setTimeout(()=>{let el=document.getElementById('memorySequence');if(el&& !miniFinished)el.innerHTML=`<input id="miniInput" placeholder="Enter all 4 digits" inputmode="numeric"><button class="primary" onclick="checkTextAnswer()">SUBMIT</button>`},1800)}
+ else if(name==='Mystery Challenge'){miniAnswer='shadow';q.innerHTML='<h3>I follow you in the light but disappear in the dark. What am I?</h3><input id="miniInput" placeholder="Solve the mystery"><button class="primary" onclick="checkTextAnswer()">SUBMIT</button>'}
+ else if(name==='Emoji Guessing'){miniAnswer='rainbow';q.innerHTML='<h3>Guess the word</h3><div style="font-size:48px;text-align:center;padding:14px">🌧️ + ☀️</div><input id="miniInput" placeholder="What appears in the sky?"><button class="primary" onclick="checkTextAnswer()">SUBMIT</button>'}
+ startMiniTimer();}
+function startMiniTimer(){miniTimer=setInterval(()=>{if(miniFinished){clearInterval(miniTimer);return}miniSeconds--;let t=document.getElementById('miniTime'),b=document.getElementById('miniBar');if(t)t.textContent=miniSeconds;if(b)b.style.width=(miniSeconds*10)+'%';if(miniSeconds<=0){clearInterval(miniTimer);finishMini(false,'Time is up!')}} ,1000)}
+function speakBeeWord(){if(!('speechSynthesis' in window)){toast('Audio pronunciation is not supported by this browser.');return}speechSynthesis.cancel();let u=new SpeechSynthesisUtterance(miniAnswer);u.lang='en-US';u.rate=.78;speechSynthesis.speak(u)}
+function checkTextAnswer(){let el=document.getElementById('miniInput');if(!el)return;let v=el.value.trim().toLowerCase().replace(/[^a-z0-9]/g,'');let a=miniAnswer.toLowerCase().replace(/[^a-z0-9]/g,'');finishMini(v===a,v===a?'Correct!':'The correct answer was '+miniAnswer.toUpperCase()+'.')}
+function checkChoice(v){finishMini(v===miniAnswer,v===miniAnswer?'Correct answer!':'Not quite. Try another round!')}
+function checkNumber(){let v=document.getElementById('miniInput')?.value;if(String(v)===miniSecret)finishMini(true,'You guessed it!');else finishMini(false,'The number was '+miniSecret+'.')}
+function playRPS(user){let opts=['Rock','Paper','Scissors'],cpu=opts[Math.floor(Math.random()*3)];let win=user===cpu?'draw':(user==='Rock'&&cpu==='Scissors')||(user==='Paper'&&cpu==='Rock')||(user==='Scissors'&&cpu==='Paper');finishMini(win,`You: ${user} · Computer: ${cpu}. ${user===cpu?'It is a draw.':win?'You win!':'Computer wins!'}`)}
+function rollDice(){let a=1+Math.floor(Math.random()*6),b=1+Math.floor(Math.random()*6);finishMini(a>b,`You rolled ${a}. Computer rolled ${b}. ${a===b?'It is a draw.':a>b?'You win!':'Computer wins!'}`)}
+async function finishMini(won,message){if(miniFinished)return;miniFinished=true;clearInterval(miniTimer);document.getElementById('miniFeedback').textContent=message;try{await api('/api/result',{game:miniGameName,outcome:won?'win':'loss',opponent:'Computer'});await loadProfile()}catch(e){showError(e)}}
+
+let race={running:false,speed:0,distance:0,lane:0,road:0,obstacles:[],rivals:[],last:0,raf:0,gas:false,braking:false,ended:false};
 const canvas=document.getElementById('raceCanvas'),ctx=canvas.getContext('2d');
-function startRace(){cancelAnimationFrame(race.raf);race={running:true,speed:0,distance:0,lane:0,road:0,obstacles:[],rivals:[],last:performance.now(),raf:0};for(let i=0;i<7;i++)race.obstacles.push({y:-i*150-100,lane:Math.floor(Math.random()*3)-1,type:Math.random()<.5?'rock':'rough'});for(let i=0;i<3;i++)race.rivals.push({y:-i*220-160,lane:Math.floor(Math.random()*3)-1});race.raf=requestAnimationFrame(drawRace)}
+function resizeRaceCanvas(){const dpr=Math.min(window.devicePixelRatio||1,2),rect=canvas.getBoundingClientRect();canvas.width=Math.max(320,Math.floor(rect.width*dpr));canvas.height=Math.floor(440*dpr)}
+function startRace(){cancelAnimationFrame(race.raf);resizeRaceCanvas();race={running:true,speed:0,distance:0,lane:0,road:0,obstacles:[],rivals:[],last:performance.now(),raf:0,gas:false,braking:false,ended:false};for(let i=0;i<8;i++)race.obstacles.push({y:-i*170-100,lane:Math.floor(Math.random()*3)-1,type:Math.random()<.5?'rock':'rough'});for(let i=0;i<3;i++)race.rivals.push({y:-i*240-160,lane:Math.floor(Math.random()*3)-1});race.raf=requestAnimationFrame(drawRace)}
 function stopRace(){race.running=false;cancelAnimationFrame(race.raf)}
-function drawRace(ts){if(!race.running)return;let dt=Math.min((ts-race.last)/16,2);race.last=ts;let w=canvas.width,h=canvas.height;ctx.clearRect(0,0,w,h);ctx.fillStyle='#315d40';ctx.fillRect(0,0,w,h);ctx.fillStyle='#4c4f55';ctx.fillRect(48,0,w-96,h);ctx.strokeStyle='#e7e7e7';ctx.lineWidth=4;ctx.setLineDash([28,24]);ctx.lineDashOffset=-(race.road%52);ctx.beginPath();ctx.moveTo(w/3,0);ctx.lineTo(w/3,h);ctx.moveTo(2*w/3,0);ctx.lineTo(2*w/3,h);ctx.stroke();ctx.setLineDash([]);
-race.road+=race.speed*.8*dt;race.distance+=race.speed*.06*dt;race.speed=Math.max(0,Math.min(180,race.speed));let roadW=w-96,laneW=roadW/3;
-for(const o of race.obstacles){o.y+=race.speed*.8*dt;if(o.y>h+30){o.y=-100-Math.random()*250;o.lane=Math.floor(Math.random()*3)-1;o.type=Math.random()<.55?'rock':'rough'}let x=48+laneW*(o.lane+1)+laneW/2;if(o.type==='rock'){ctx.font='27px Arial';ctx.fillText('🪨',x-13,o.y)}else{ctx.fillStyle='#8c7653';ctx.fillRect(x-laneW/2+5,o.y-9,laneW-10,18)}if(o.y>h-110&&o.y<h-55&&o.lane===race.lane){race.speed=Math.max(20,race.speed-1.1*dt)}}
-for(const r of race.rivals){r.y+=race.speed*.62*dt;if(r.y>h+50){r.y=-100-Math.random()*260;r.lane=Math.floor(Math.random()*3)-1}let x=48+laneW*(r.lane+1)+laneW/2;ctx.font='30px Arial';ctx.fillText('🏍️',x-15,r.y)}
-let px=48+laneW*(race.lane+1)+laneW/2;ctx.font='34px Arial';ctx.fillText('🏍️',px-17,h-58);
-ctx.fillStyle='#fff';ctx.font='bold 14px Arial';ctx.fillText('FINISH ↑',w/2-28,24);
-document.getElementById('speed').textContent=Math.round(race.speed)+' km/h';document.getElementById('distance').textContent=Math.floor(race.distance)+' m';race.raf=requestAnimationFrame(drawRace)}
+function finishRace(won){if(race.ended)return;race.ended=true;stopRace();toast(won?'🏁 Finish line reached! You won +10 points.':'Race ended. Try again!');api('/api/result',{game:'Bike Race',outcome:won?'win':'loss',opponent:'Race'}).then(loadProfile).catch(showError)}
+function drawRace(ts){if(!race.running)return;let dt=Math.min((ts-race.last)/16.67,2);race.last=ts;let w=canvas.width,h=canvas.height;ctx.clearRect(0,0,w,h);ctx.fillStyle='#315d40';ctx.fillRect(0,0,w,h);ctx.fillStyle='#4c4f55';ctx.fillRect(w*.12,0,w*.76,h);ctx.strokeStyle='#e7e7e7';ctx.lineWidth=Math.max(3,w*.009);ctx.setLineDash([w*.075,w*.065]);ctx.lineDashOffset=-(race.road% (w*.14));ctx.beginPath();ctx.moveTo(w*.373,0);ctx.lineTo(w*.373,h);ctx.moveTo(w*.627,0);ctx.lineTo(w*.627,h);ctx.stroke();ctx.setLineDash([]);
+race.road+=race.speed*.8*dt;race.distance+=race.speed*.0045*dt;race.speed=Math.max(0,Math.min(180,race.speed));let roadX=w*.12,roadW=w*.76,laneW=roadW/3;
+for(const o of race.obstacles){o.y+=race.speed*.8*dt;if(o.y>h+40){o.y=-100-Math.random()*250;o.lane=Math.floor(Math.random()*3)-1;o.type=Math.random()<.55?'rock':'rough'}let x=roadX+laneW*(o.lane+1)+laneW/2;if(o.type==='rock'){ctx.font=`${Math.floor(w*.075)}px Arial`;ctx.fillText('🪨',x-w*.035,o.y)}else{ctx.fillStyle='#8c7653';ctx.fillRect(x-laneW/2+5,o.y-10,laneW-10,20)}if(o.y>h*.78&&o.y<h*.91&&o.lane===race.lane){race.speed=Math.max(0,race.speed-2.2*dt)}}
+for(const r of race.rivals){r.y+=race.speed*.62*dt;if(r.y>h+50){r.y=-100-Math.random()*260;r.lane=Math.floor(Math.random()*3)-1}let x=roadX+laneW*(r.lane+1)+laneW/2;ctx.font=`${Math.floor(w*.09)}px Arial`;ctx.fillText('🏍️',x-w*.045,r.y)}
+let px=roadX+laneW*(race.lane+1)+laneW/2;ctx.font=`${Math.floor(w*.105)}px Arial`;ctx.fillText('🏍️',px-w*.052,h*.88);
+ctx.fillStyle='#fff';ctx.font=`bold ${Math.floor(w*.04)}px Arial`;ctx.fillText('FINISH: 500 m',w*.39,Math.max(25,h*.05));
+document.getElementById('speed').textContent=Math.round(race.speed)+' km/h';document.getElementById('distance').textContent=Math.floor(race.distance)+' / 500 m';if(race.distance>=500){finishRace(true);return}race.raf=requestAnimationFrame(drawRace)}
 function holdButton(id,down,up){const el=document.getElementById(id);el.addEventListener('pointerdown',e=>{e.preventDefault();down()});['pointerup','pointerleave','pointercancel'].forEach(ev=>el.addEventListener(ev,e=>{e.preventDefault();up()}))}
 holdButton('leftBtn',()=>race.lane=Math.max(-1,race.lane-1),()=>{});holdButton('rightBtn',()=>race.lane=Math.min(1,race.lane+1),()=>{});holdButton('gasBtn',()=>race.gas=true,()=>race.gas=false);holdButton('brakeBtn',()=>race.braking=true,()=>race.braking=false);
-setInterval(()=>{if(race.running){if(race.gas)race.speed=Math.min(180,race.speed+3);else if(race.braking)race.speed=Math.max(0,race.speed-5);else race.speed=Math.max(25,race.speed-.8)}},60);
+setInterval(()=>{if(race.running){if(race.gas)race.speed=Math.min(180,race.speed+2.4);else if(race.braking)race.speed=Math.max(0,race.speed-4);else race.speed=Math.max(20,race.speed-.35)}},60);
+window.addEventListener('resize',()=>{if(race.running)resizeRaceCanvas()});
 renderGames();loadProfile();setInterval(poll,1800);
 </script>
 </body></html>"""
@@ -460,7 +500,7 @@ async def api_result(request):
     game = str(data.get("game", ""))[:40]
     outcome = data.get("outcome")
     opponent = str(data.get("opponent", "Solo"))[:80]
-    if game not in ("Tic-Tac-Toe", "Bike Race") or outcome not in ("win", "loss", "draw"):
+    if game not in ("Tic-Tac-Toe", "Bike Race", "Riddles", "Spelling Bee", "General Knowledge", "Rock Paper Scissors", "Guess the Number", "Word Puzzle", "Dice Game", "Math Challenge", "Memory Challenge", "Mystery Challenge", "Emoji Guessing", "Word Game") or outcome not in ("win", "loss", "draw"):
         return json_response({"error": "Invalid result."}, 400)
     with db() as c:
         # Result request is accepted once per short game result nonce from client session.
