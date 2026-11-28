@@ -113,11 +113,27 @@ input{width:100%;background:#08192d;border:1px solid #345071;color:white;padding
 .leader{display:grid;grid-template-columns:34px 1fr auto;gap:9px;align-items:center;padding:12px 4px;border-bottom:1px solid #ffffff12}
 .rank{background:#1c3e65;border-radius:10px;text-align:center;padding:8px;font-weight:bold}.leader small{color:var(--muted)}
 .hidden{display:none!important}
+.gate-screen{position:fixed;inset:0;z-index:1000;background:radial-gradient(circle at top,#183a65 0,#081426 58%);display:flex;align-items:center;justify-content:center;padding:22px;overflow-y:auto}
+.gate-card{width:100%;max-width:480px;background:#10223d;border:1px solid #ffffff20;border-radius:24px;padding:24px;box-shadow:0 20px 70px #000b}
+.gate-channel{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#0b1b31;border:1px solid #ffffff14;border-radius:14px;padding:14px;margin-top:12px}
+.gate-channel b{font-size:14px}.gate-join{background:#2478f2;border-radius:10px;padding:10px 14px;font-weight:900;text-decoration:none;color:#fff;white-space:nowrap}
+
 </style>
 </head>
 <body>
 <div class="top"><div class="brand">🎮 GAMERS ARENA</div><div class="tag">PLAY • CONNECT • WIN</div></div>
 <div id="toast" class="toast"></div>
+<div id="channelGate" class="gate-screen">
+ <div class="gate-card">
+  <div style="font-size:34px;text-align:center">🎮</div>
+  <h2 style="text-align:center;margin:8px 0">Welcome to Gamers Arena</h2>
+  <p class="muted" style="text-align:center">Join both channels to unlock the game app. Your Telegram membership will be checked when you tap the button below.</p>
+  <div class="gate-channel"><div><b>🛠️ Dev Channel</b><div class="muted">Development updates</div></div><a class="gate-join" href="https://t.me/Elior_updates" target="_blank" rel="noopener">JOIN</a></div>
+  <div class="gate-channel"><div><b>📢 Official Channel</b><div class="muted">Official Gamers Arena news</div></div><a class="gate-join" href="https://t.me/gamers_arena_channel" target="_blank" rel="noopener">JOIN</a></div>
+  <button id="verifyChannelsBtn" class="primary" style="font-size:17px;margin-top:18px" onclick="verifyChannels()">✅ I HAVE JOINED</button>
+  <p id="channelVerifyStatus" class="muted" style="text-align:center;margin-bottom:0">You must join both channels before continuing.</p>
+ </div>
+</div>
 <main>
 <section id="dashboard" class="page active">
   <div class="hero">
@@ -127,13 +143,18 @@ input{width:100%;background:#08192d;border:1px solid #345071;color:white;padding
       <div class="stat"><span>Games lost</span><b id="losses">0</b></div>
     </div>
   </div>
+  <div class="panel"><b>🌍 GAMERS ARENA — BOT STATISTICS</b><div class="stats">
+    <div class="stat"><span>Total users</span><b id="globalUsers">—</b></div>
+    <div class="stat"><span>Total games played</span><b id="globalGames">—</b></div>
+    <div class="stat"><span>Total wins</span><b id="globalWins">—</b></div>
+    <div class="stat"><span>Total losses</span><b id="globalLosses">—</b></div>
+  </div></div>
   <div class="panel">
     <div class="smallcap">YOUR SPECIAL USER ID</div>
     <div class="idrow"><div id="specialId" class="idvalue">Loading...</div><button class="copy" onclick="copyId()">COPY</button></div>
     <div class="muted" style="margin-top:9px">Keep this ID. Friends can use it to connect with you and send game invitations.</div>
   </div>
   <div class="panel"><b>Welcome to Gamers Arena!</b><p class="muted">Challenge friends, play exciting games, improve your scores and climb the leaderboard. Play solo or connect with another player. Every qualifying win earns 10 game points.</p></div>
-  <div class="panel" id="channelPanel"><b>📢 JOIN OUR OFFICIAL CHANNELS</b><p class="muted">Join both channels, then tap the button below. The bot will check your actual Telegram membership.</p><a class="primary" style="display:block;text-align:center;text-decoration:none;margin:10px 0" href="https://t.me/Elior_updates" target="_blank" rel="noopener">🛠️ JOIN DEV CHANNEL</a><a class="primary" style="display:block;text-align:center;text-decoration:none" href="https://t.me/gamers_arena_channel" target="_blank" rel="noopener">📢 JOIN OFFICIAL CHANNEL</a><button id="verifyChannelsBtn" class="primary" style="display:block;width:100%;margin-top:14px;font-size:17px" onclick="verifyChannels()">✅ I HAVE JOINED</button><p id="channelVerifyStatus" class="muted" style="text-align:center;margin-bottom:0">Join both channels, then verify here.</p></div>
 </section>
 
 <section id="arena" class="page">
@@ -183,7 +204,7 @@ input{width:100%;background:#08192d;border:1px solid #345071;color:white;padding
 <script>
 const tg=window.Telegram?.WebApp; if(tg){tg.ready();tg.expand();tg.setHeaderColor('#081426');tg.setBackgroundColor('#081426')}
 const initData=tg?.initData||'';
-let profile=null,selectedTarget=null,currentGame=null,level='easy',tttBoard=Array(9).fill(''),tttTurn='X',tttBusy=false,channelsVerified=false;
+let profile=null,selectedTarget=null,currentGame=null,level='easy',tttBoard=Array(9).fill(''),tttTurn='X',tttBusy=false,channelsVerified=false,lastAcceptedInviteId=0;
 const games=[
  ['Tic-Tac-Toe','❎','Playable now'],
  ['Riddles','🧩','20-second challenge'],
@@ -195,12 +216,13 @@ const games=[
  ['Scrabble','🔠','Build a word with letter tiles'],
  ['Fruit Slice','🍉','Swipe to slice the fruit']
 ];
-function go(page){document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));document.getElementById(page).classList.add('active');document.querySelectorAll('.nav').forEach(n=>n.classList.toggle('active',n.dataset.page===page));if(page==='leaderboard')loadLeaderboard();if(page==='invite')loadInvites();if(page==='dashboard')loadProfile();window.scrollTo(0,0)}
+function go(page){document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));document.getElementById(page).classList.add('active');document.querySelectorAll('.nav').forEach(n=>n.classList.toggle('active',n.dataset.page===page));if(page==='leaderboard')loadLeaderboard();if(page==='invite')loadInvites();if(page==='dashboard'){loadProfile();loadGlobalStats();}window.scrollTo(0,0)}
 function toast(msg){const t=document.getElementById('toast');t.innerHTML=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),9000)}
 async function api(path,body){const r=await fetch(path,{method:body?'POST':'GET',headers:{'Content-Type':'application/json','X-Telegram-Init-Data':initData},body:body?JSON.stringify(body):undefined});const d=await r.json();if(!r.ok)throw Error(d.error||'Request failed');return d}
 function showError(e){toast('⚠️ '+e.message)}
 async function loadProfile(){try{profile=await api('/api/profile');document.getElementById('points').textContent=profile.points;document.getElementById('wins').textContent=profile.wins;document.getElementById('losses').textContent=profile.losses;document.getElementById('specialId').textContent=profile.special_id;document.getElementById('inviteLink').value=profile.invite_link}catch(e){showError(e)}}
-async function verifyChannels(){const btn=document.getElementById('verifyChannelsBtn'),status=document.getElementById('channelVerifyStatus');if(btn){btn.disabled=true;btn.textContent='CHECKING MEMBERSHIP...'}if(status)status.textContent='Checking both Telegram channels...';try{const r=await api('/api/verify-channels',{});channelsVerified=!!r.joined;if(channelsVerified){if(status)status.textContent='✅ Verified! You have joined both channels.';if(btn)btn.textContent='✅ MEMBERSHIP VERIFIED';toast('Channel membership verified!')}else{if(status)status.textContent=r.message||'You have not joined both channels yet. Join both and try again.';if(btn)btn.textContent='✅ I HAVE JOINED'}}catch(e){if(status)status.textContent=e.message;if(btn)btn.textContent='✅ I HAVE JOINED'}finally{if(btn)btn.disabled=false}}
+async function loadGlobalStats(){try{const s=await api('/api/statistics');document.getElementById('globalUsers').textContent=s.total_users;document.getElementById('globalGames').textContent=s.total_games;document.getElementById('globalWins').textContent=s.total_wins;document.getElementById('globalLosses').textContent=s.total_losses}catch(e){showError(e)}}
+async function verifyChannels(){const btn=document.getElementById('verifyChannelsBtn'),status=document.getElementById('channelVerifyStatus');if(btn){btn.disabled=true;btn.textContent='CHECKING MEMBERSHIP...'}if(status)status.textContent='Checking both Telegram channels...';try{const r=await api('/api/verify-channels',{});channelsVerified=!!r.joined;if(channelsVerified){if(status)status.textContent='✅ Verified! You have joined both channels.';if(btn)btn.textContent='✅ MEMBERSHIP VERIFIED';document.getElementById('channelGate')?.classList.add('hidden');loadProfile();loadGlobalStats();toast('Channel membership verified!')}else{if(status)status.textContent=r.message||'You have not joined both channels yet. Join both and try again.';if(btn)btn.textContent='✅ I HAVE JOINED'}}catch(e){if(status)status.textContent=e.message;if(btn)btn.textContent='✅ I HAVE JOINED'}finally{if(btn)btn.disabled=false}}
 async function copyId(){try{await navigator.clipboard.writeText(profile.special_id);toast('Special User ID copied!')}catch(e){if(tg?.showPopup)tg.showPopup({message:'Your ID: '+profile.special_id});else toast('Your ID: '+profile.special_id)}}
 function renderGames(){document.getElementById('gamesGrid').innerHTML=games.map((g,i)=>`<button class="game" onclick="chooseGame(${i})"><span class="emoji">${g[1]}</span><b>${g[0]}</b><small>${g[2]}</small></button>`).join('')}
 function chooseGame(i){const g=games[i];if(g[0]==='Tic-Tac-Toe'){startTicTacToe();return}if(g[0]==='Connect Four'){startConnectFour();return}if(g[0]==='Scrabble'){startScrabble();return}if(g[0]==='Fruit Slice'){startFruitSlice();return}startMiniGame(g[0]);}
@@ -215,12 +237,13 @@ function find(mark){for(const i of empt){let x=b.slice();x[i]=mark;if(winner(x)=
 let m=find('O');if(m<0&&l!=='easy')m=find('X');if(m<0&&l==='difficult'&&!b[4])m=4;if(m<0&&empt.includes(4))m=4;if(m<0)m=empt[Math.floor(Math.random()*empt.length)];return m}
 async function finishTtt(w){tttBusy=true;const line=winningLine(tttBoard)||[];drawBoard(line);let msg=w==='X'?'You won! +10 points':w==='O'?'Computer won this round.':'It is a draw.';document.getElementById('tttStatus').textContent=msg;try{await api('/api/result',{game:'Tic-Tac-Toe',outcome:w==='X'?'win':w==='O'?'loss':'draw',opponent:'Computer'});await loadProfile();toast(msg)}catch(e){showError(e)}setTimeout(()=>{if(currentGame!=='Tic-Tac-Toe')return;tttBoard=Array(9).fill('');tttBusy=false;drawBoard();document.getElementById('tttStatus').textContent='New round! You are X. Tap a square.'},1700)}
 async function lookupPlayer(){const id=document.getElementById('targetId').value.trim();const box=document.getElementById('connectResult');box.innerHTML='';try{const p=await api('/api/lookup',{special_id:id});selectedTarget=p;box.innerHTML=`<div class="invitebox"><b>Connected successfully!</b><p class="muted">Player ID: ${p.special_id}</p><p class="muted">Choose a game to invite this player.</p><div class="grid">${games.map(g=>`<button class="game" onclick="sendInvite('${g[0]}')"><span class="emoji">${g[1]}</span><b>${g[0]}</b></button>`).join('')}</div></div>`}catch(e){box.innerHTML='<p class="muted">Player not found. Check the Special User ID.</p>'}}
-async function sendInvite(game){try{let r=await api('/api/invite',{target_id:selectedTarget.special_id,game});toast('Invitation sent!');}catch(e){showError(e)}}
+async function sendInvite(game){try{let r=await api('/api/invite',{target_id:selectedTarget.special_id,game});toast('🎮 '+game+' invitation sent! Waiting for your friend to accept. Keep the Mini App open.');}catch(e){showError(e)}}
 async function loadLeaderboard(){try{let r=await api('/api/leaderboard');document.getElementById('leaderboardList').innerHTML=r.players.length?r.players.map((p,i)=>`<div class="leader"><div class="rank">${i+1}</div><div><b>${p.special_id}</b><br><small>${p.wins} wins · ${p.losses} losses</small></div><b>${p.points} pts</b></div>`).join(''):'No players yet.'}catch(e){showError(e)}}
 async function loadInvites(){try{let r=await api('/api/invites');document.getElementById('inviteCount').textContent=r.count}catch(e){showError(e)}}
 function shareInvite(){if(!profile)return;const link=profile.invite_link;if(tg?.openTelegramLink)tg.openTelegramLink('https://t.me/share/url?url='+encodeURIComponent(link)+'&text='+encodeURIComponent('Join me on Gamers Arena!'));else navigator.clipboard.writeText(link).then(()=>toast('Invite link copied'))}
-async function poll(){try{let r=await api('/api/state');if(r.invitation){const x=r.invitation;toast(`<b>🎮 ${x.from_id} invited you to play ${x.game}!</b><br><button class="primary" onclick="answerInvite(${x.id},'accept')">AGREE</button><button class="secondary" onclick="answerInvite(${x.id},'deny')">DENY</button>`)} }catch(e){}}
-async function answerInvite(id,answer){try{let r=await api('/api/invitation/respond',{invite_id:id,answer});document.getElementById('toast').classList.remove('show');if(answer==='accept'){toast('Invitation accepted! Game room is ready.');go('arena')}else toast('Invitation declined.')}catch(e){showError(e)}}
+async function poll(){try{let r=await api('/api/state');if(r.invitation){const x=r.invitation;if(!document.getElementById('toast').classList.contains('show'))toast(`<b>🎮 ${x.from_id} invited you to play ${x.game}!</b><br><button class="primary" onclick="answerInvite(${x.id},'accept')">AGREE</button><button class="secondary" onclick="answerInvite(${x.id},'deny')">DENY</button>`)}if(r.accepted_invitation&&r.accepted_invitation.id!==lastAcceptedInviteId){const x=r.accepted_invitation;lastAcceptedInviteId=x.id;toast('✅ Your friend accepted. Opening '+x.game+'!');launchInvitedGame(x.game,x.opponent)}}catch(e){}}
+function launchInvitedGame(game,opponent){toast('🎮 Game room: '+game+' · Opponent '+(opponent||'friend'));if(game==='Tic-Tac-Toe'){startTicTacToe();return}if(game==='Connect Four'){startConnectFour();return}if(game==='Scrabble'){startScrabble();return}if(game==='Fruit Slice'){startFruitSlice();return}startMiniGame(game)}
+async function answerInvite(id,answer){try{let r=await api('/api/invitation/respond',{invite_id:id,answer});document.getElementById('toast').classList.remove('show');if(answer==='accept'){lastAcceptedInviteId=id;launchInvitedGame(r.game,r.from_id||'friend')}else toast('Invitation declined.')}catch(e){showError(e)}}
 // All short solo games use a visible 20-second round timer.
 let miniTimer=null,miniSeconds=20,miniGameName='',miniAnswer='',miniFinished=false,miniSecret='';
 const riddles=[
@@ -272,43 +295,36 @@ async function submitScrabble(){const word=scrSelected.map(i=>scrRack[i]).join('
 let fruitState=null;
 function startFruitSlice(){
  currentGame='Fruit Slice';go('game');
- document.getElementById('gameContent').innerHTML='<h2>🍉 Fruit Slice</h2><div class="panel"><b>Slice 10 fruits to win.</b><p class="muted">Swipe quickly across the fruit. A knife and bright slicing trail will follow your finger. You can also use a mouse.</p><b id="fruitScore">Sliced: 0 / 10 · Missed: 0 / 8</b></div><canvas id="fruitCanvas" class="fruit-canvas" width="360" height="420"></canvas><button class="secondary" onclick="startFruitSlice()">Restart game</button>';
+ document.getElementById('gameContent').innerHTML='<h2>🍉 Fruit Slice</h2><div class="panel"><b id="fruitRoundTitle">ROUND 1</b><p class="muted">Swipe across the bright fruits. Your slicing blade follows your finger. Slice 10 fruits to advance automatically.</p><b id="fruitScore">Sliced: 0 / 10 · Missed: 0 / 8</b></div><canvas id="fruitCanvas" class="fruit-canvas" width="360" height="420"></canvas><button class="secondary" onclick="startFruitSlice()">Restart from round 1</button>';
  const cv=document.getElementById('fruitCanvas'),cx=cv.getContext('2d');
- fruitState={cv,cx,items:[],score:0,miss:0,raf:0,last:performance.now(),pointer:false,prev:null,knife:null,trail:[],over:false,spawn:0};
- cv.oncontextmenu=e=>e.preventDefault();
- cv.onpointerdown=e=>{e.preventDefault();cv.setPointerCapture?.(e.pointerId);fruitState.pointer=true;fruitState.prev=fruitPos(e);fruitState.knife=fruitState.prev;for(const f of fruitState.items){if(!f.sliced&&Math.hypot(f.x-fruitState.prev.x,f.y-fruitState.prev.y)<f.r+24){f.sliced=true;fruitState.score++;}}};
- cv.onpointerup=e=>{fruitState.pointer=false;fruitState.prev=null;};
- cv.onpointercancel=()=>{fruitState.pointer=false;fruitState.prev=null;};
- cv.onpointermove=e=>{
-  if(!fruitState?.pointer||fruitState.over)return;e.preventDefault();
-  const pos=fruitPos(e),prev=fruitState.prev;
-  if(prev){fruitState.trail.push({a:prev,b:pos,life:9});
-   for(const f of fruitState.items){if(!f.sliced&&pointSegDist(f.x,f.y,prev,pos)<f.r+32){f.sliced=true;fruitState.score++;}}
-  }
-  fruitState.prev=pos;fruitState.knife=pos;
- };
+ fruitState={cv,cx,items:[],score:0,miss:0,round:1,raf:0,last:performance.now(),pointer:false,prev:null,knife:null,trail:[],over:false,spawn:0,transition:false};
+ cv.onpointerdown=e=>{e.preventDefault();cv.setPointerCapture?.(e.pointerId);fruitState.pointer=true;fruitState.prev=fruitPos(e);fruitState.knife=fruitState.prev;};
+ cv.onpointerup=()=>{if(fruitState){fruitState.pointer=false;fruitState.prev=null;}};
+ cv.onpointercancel=()=>{if(fruitState){fruitState.pointer=false;fruitState.prev=null;}};
+ cv.onpointermove=e=>{if(!fruitState?.pointer||fruitState.over||fruitState.transition)return;e.preventDefault();const pos=fruitPos(e),prev=fruitState.prev;if(prev){fruitState.trail.push({a:prev,b:pos,life:12});for(const f of fruitState.items){if(!f.sliced&&pointSegDist(f.x,f.y,prev,pos)<f.r+34){f.sliced=true;fruitState.score++;}}}fruitState.prev=pos;fruitState.knife=pos;};
  fruitState.raf=requestAnimationFrame(fruitLoop);
 }
 function fruitPos(e){const r=fruitState.cv.getBoundingClientRect();return{x:(e.clientX-r.left)*fruitState.cv.width/r.width,y:(e.clientY-r.top)*fruitState.cv.height/r.height}}
 function pointSegDist(px,py,a,b){const dx=b.x-a.x,dy=b.y-a.y,t=Math.max(0,Math.min(1,((px-a.x)*dx+(py-a.y)*dy)/(dx*dx+dy*dy||1)));return Math.hypot(px-(a.x+t*dx),py-(a.y+t*dy))}
 function drawFruit(){
  if(!fruitState)return;const {cx,cv,items}=fruitState;cx.clearRect(0,0,cv.width,cv.height);
- // Draw a soft horizon and ground so the fruit area is easy to see.
- cx.fillStyle='rgba(255,255,255,.18)';cx.fillRect(0,365,cv.width,55);
- for(const f of items){if(f.sliced)continue;cx.font='46px "Apple Color Emoji","Segoe UI Emoji",sans-serif';cx.textAlign='center';cx.textBaseline='middle';cx.fillText(f.emoji,f.x,f.y);}
- fruitState.trail=fruitState.trail.filter(t=>t.life>0);
- for(const t of fruitState.trail){cx.save();cx.globalAlpha=Math.min(1,t.life/9);cx.lineCap='round';cx.strokeStyle='#fff';cx.lineWidth=11;cx.beginPath();cx.moveTo(t.a.x,t.a.y);cx.lineTo(t.b.x,t.b.y);cx.stroke();cx.strokeStyle='#53f5ff';cx.lineWidth=5;cx.beginPath();cx.moveTo(t.a.x,t.a.y);cx.lineTo(t.b.x,t.b.y);cx.stroke();cx.restore();t.life--;}
- // A visible silver knife follows the active pointer.
- if(fruitState.pointer&&fruitState.knife){const p=fruitState.knife;cx.save();cx.translate(p.x,p.y);cx.rotate(-Math.PI/4);cx.fillStyle='#26384b';cx.fillRect(-6,0,12,36);cx.fillStyle='#e9f5ff';cx.beginPath();cx.moveTo(-8,2);cx.lineTo(0,-42);cx.lineTo(8,2);cx.closePath();cx.fill();cx.strokeStyle='#8aa8bd';cx.lineWidth=1.5;cx.stroke();cx.restore();}
+ const bg=cx.createLinearGradient(0,0,0,420);bg.addColorStop(0,'#35bdf5');bg.addColorStop(.55,'#b9f4ff');bg.addColorStop(1,'#fff28a');cx.fillStyle=bg;cx.fillRect(0,0,360,420);
+ cx.fillStyle='rgba(255,255,255,.35)';for(let i=0;i<8;i++){cx.beginPath();cx.arc((i*53+22)%360,45+(i%3)*25,12,0,Math.PI*2);cx.fill();}
+ for(const f of items){if(f.sliced)continue;cx.save();cx.shadowColor='#17324d';cx.shadowBlur=10;cx.font='68px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';cx.textAlign='center';cx.textBaseline='middle';cx.fillText(f.emoji,f.x,f.y);cx.restore();}
+ fruitState.trail=fruitState.trail.filter(t=>t.life>0);for(const t of fruitState.trail){cx.save();cx.globalAlpha=Math.min(1,t.life/12);cx.lineCap='round';cx.strokeStyle='#ffffff';cx.lineWidth=14;cx.beginPath();cx.moveTo(t.a.x,t.a.y);cx.lineTo(t.b.x,t.b.y);cx.stroke();cx.strokeStyle='#00eaff';cx.lineWidth=6;cx.beginPath();cx.moveTo(t.a.x,t.a.y);cx.lineTo(t.b.x,t.b.y);cx.stroke();cx.restore();t.life--;}
+ // Bright, clearly visible cartoon slicing blade cursor.
+ if(fruitState.pointer&&fruitState.knife){const p=fruitState.knife;cx.save();cx.translate(p.x,p.y);cx.rotate(-Math.PI/4);cx.fillStyle='#ffb02e';cx.beginPath();cx.roundRect(-7,4,14,35,5);cx.fill();cx.fillStyle='#f8fdff';cx.strokeStyle='#31506c';cx.lineWidth=2;cx.beginPath();cx.moveTo(-10,5);cx.lineTo(0,-48);cx.lineTo(10,5);cx.closePath();cx.fill();cx.stroke();cx.restore();}
  const label=document.getElementById('fruitScore');if(label)label.textContent=`Sliced: ${fruitState.score} / 10 · Missed: ${fruitState.miss} / 8`;
+ const title=document.getElementById('fruitRoundTitle');if(title)title.textContent=`🍉 ROUND ${fruitState.round}`;
 }
+function nextFruitRound(){const f=fruitState;if(!f||f.over)return;f.transition=true;f.items=[];f.score=0;f.miss=0;f.spawn=0;f.round++;f.trail=[];const title=document.getElementById('fruitRoundTitle');if(title)title.textContent=`🎉 ROUND ${f.round} — GET READY!`;const label=document.getElementById('fruitScore');if(label)label.textContent='New round starting...';setTimeout(()=>{if(!fruitState||fruitState!==f||f.over)return;f.transition=false;f.last=performance.now();toast('🍉 Round '+f.round+' started!');},1000)}
 function fruitLoop(ts){
- if(!fruitState||fruitState.over)return;const f=fruitState,dt=Math.min((ts-f.last)/16.67,2);f.last=ts;f.spawn+=dt;
- // Spawn one fruit less often, leaving plenty of time to aim and slice.
- if(f.spawn>95){f.spawn=0;f.items.push({x:42+Math.random()*276,y:430,r:32,vy:-8.5-Math.random()*1.2,vx:(Math.random()-.5)*2.2,emoji:['🍉','🍊','🍎','🍌','🍍','🍓'][Math.floor(Math.random()*6)],sliced:false});}
- for(const x of f.items){if(x.sliced)continue;x.x+=x.vx*dt;x.y+=x.vy*dt;x.vy+=.22*dt;if(x.y>445&&x.vy>0){x.sliced=true;f.miss++;}}
+ if(!fruitState||fruitState.over)return;const f=fruitState;if(f.transition){f.raf=requestAnimationFrame(fruitLoop);return;}const dt=Math.min((ts-f.last)/16.67,2);f.last=ts;f.spawn+=dt;
+ if(f.spawn>125){f.spawn=0;f.items.push({x:45+Math.random()*270,y:435,r:38,vy:-8.2-Math.random()*.8-(f.round-1)*.12,vx:(Math.random()-.5)*1.8,emoji:['🍉','🍊','🍎','🍌','🍍','🍓','🍇','🥝'][Math.floor(Math.random()*8)],sliced:false});}
+ for(const x of f.items){if(x.sliced)continue;x.x+=x.vx*dt;x.y+=x.vy*dt;x.vy+=.20*dt;if(x.y>455&&x.vy>0){x.sliced=true;f.miss++;}}
  f.items=f.items.filter(x=>!x.sliced||x.y<500);drawFruit();
- if(f.score>=10||f.miss>=8){f.over=true;cancelAnimationFrame(f.raf);const won=f.score>=10;toast(won?'Fruit Slice complete! +10 points.':'Too many fruits fell. Try again.');api('/api/result',{game:'Fruit Slice',outcome:won?'win':'loss',opponent:'Fruit Slice'}).then(loadProfile).catch(showError);return;}
+ if(f.score>=10){f.transition=true;api('/api/result',{game:'Fruit Slice',outcome:'win',opponent:'Solo'}).then(loadProfile).catch(showError);toast('🏆 Round '+f.round+' complete! Next round loading...');nextFruitRound();}
+ else if(f.miss>=8){f.over=true;cancelAnimationFrame(f.raf);toast('Round '+f.round+' ended. You can restart and try again.');api('/api/result',{game:'Fruit Slice',outcome:'loss',opponent:'Solo'}).then(loadProfile).catch(showError);return;}
  f.raf=requestAnimationFrame(fruitLoop);
 }
 
@@ -455,6 +471,17 @@ async def api_verify_channels(request):
         return json_response({"joined": False, "message": "Could not check membership. Make sure the bot is an administrator in both channels, then try again."}, 503)
 
 
+async def api_statistics(request):
+    authorized(request)
+    with db() as c:
+        total_users = c.execute("SELECT COUNT(*) FROM users").fetchone()[0]
+        total_games = c.execute("SELECT COUNT(*) FROM results").fetchone()[0]
+        total_wins = c.execute("SELECT COUNT(*) FROM results WHERE outcome='win'").fetchone()[0]
+        total_losses = c.execute("SELECT COUNT(*) FROM results WHERE outcome='loss'").fetchone()[0]
+    return json_response({"total_users": total_users, "total_games": total_games,
+                          "total_wins": total_wins, "total_losses": total_losses})
+
+
 async def api_profile(request):
     uid = authorized(request)
     with db() as c:
@@ -521,7 +548,12 @@ async def api_state(request):
                            FROM invitations i JOIN users u ON u.tg_id=i.from_id
                            WHERE i.to_id=? AND i.status='pending'
                            ORDER BY i.id DESC LIMIT 1""", (uid,)).fetchone()
-    return json_response({"invitation": dict(inv) if inv else None})
+        accepted = c.execute("""SELECT i.id,i.game,u.special_id AS opponent
+                               FROM invitations i JOIN users u ON u.tg_id=i.to_id
+                               WHERE i.from_id=? AND i.status='accepted'
+                               ORDER BY i.id DESC LIMIT 1""", (uid,)).fetchone()
+    return json_response({"invitation": dict(inv) if inv else None,
+                          "accepted_invitation": dict(accepted) if accepted else None})
 
 
 async def api_invite_respond(request):
@@ -550,7 +582,10 @@ async def api_invite_respond(request):
             )
         except Exception:
             pass
-    return json_response({"ok": True, "game": inv["game"]})
+    with db() as c:
+        sender = c.execute("SELECT special_id FROM users WHERE tg_id=?", (inv["from_id"],)).fetchone()
+    return json_response({"ok": True, "game": inv["game"],
+                          "from_id": sender["special_id"] if sender else "friend"})
 
 
 async def api_result(request):
@@ -630,8 +665,6 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     ensure_user(user, start_arg)
     keyboard = InlineKeyboardMarkup([
         [InlineKeyboardButton("🎮 PLAY GAME", web_app=WebAppInfo(url=WEBAPP_URL))],
-        [InlineKeyboardButton("🛠️ DEV CHANNEL", url=DEV_CHANNEL_URL),
-         InlineKeyboardButton("📢 OFFICIAL CHANNEL", url=OFFICIAL_CHANNEL_URL)],
         [InlineKeyboardButton("🎧 CONTACT SUPPORT", url=SUPPORT_URL)]
     ])
     text = (
@@ -660,6 +693,7 @@ async def post_init(application):
     app["telegram_app"] = application
     app.router.add_get("/", index)
     app.router.add_get("/api/profile", api_profile)
+    app.router.add_get("/api/statistics", api_statistics)
     app.router.add_post("/api/verify-channels", api_verify_channels)
     app.router.add_post("/api/lookup", api_lookup)
     app.router.add_post("/api/invite", api_invite)
