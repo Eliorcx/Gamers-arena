@@ -33,6 +33,9 @@ import logging
 import os
 import secrets
 import sqlite3
+import base64
+import uuid
+import re
 import time
 import urllib.parse
 from pathlib import Path
@@ -57,6 +60,7 @@ DB_PATH = os.getenv("DB_PATH", "gamers_arena.sqlite3")
 POINTS_PER_WIN = 10
 INVITE_POINTS = 10
 INVITE_OPEN_SECONDS = 18
+ADMIN_TG_ID = int(os.getenv("ADMIN_TG_ID", "0") or 0)
 
 logging.basicConfig(
     level=logging.INFO,
@@ -123,6 +127,12 @@ input{width:100%;background:#08192d;border:1px solid #345071;color:white;padding
 <body>
 <div class="top"><div class="brand">🎮 GAMERS ARENA</div><div class="tag">PLAY • CONNECT • WIN</div></div>
 <div id="toast" class="toast"></div>
+<div id="accountGate" class="gate-screen hidden"><div class="gate-card">
+<h2 style="text-align:center">🎮 Gamers Arena</h2><p class="muted" style="text-align:center">Create an account or sign in.</p>
+<div id="authMessage" class="muted"></div><input id="authUsername" autocomplete="username" placeholder="Username"><input id="authPassword" type="password" autocomplete="current-password" placeholder="Password">
+<button class="primary" onclick="accountAction('login')">LOGIN</button><button class="secondary" style="width:100%;margin-top:8px" onclick="accountAction('register')">CREATE ACCOUNT</button>
+</div></div>
+<div id="maintenanceGate" class="gate-screen hidden"><div class="gate-card"><h2>Maintenance</h2><p>User app is currently under maintenance.</p></div></div>
 <div id="channelGate" class="gate-screen">
  <div class="gate-card">
   <div style="font-size:34px;text-align:center">🎮</div>
@@ -193,6 +203,8 @@ input{width:100%;background:#08192d;border:1px solid #345071;color:white;padding
 </section>
 
 
+<section id="websiteSupport" class="panel hidden"><h3>Support</h3><p class="muted">Enter your support message.</p><textarea id="supportText" style="width:100%;min-height:100px;background:#08192d;color:white;border:1px solid #345071;border-radius:12px;padding:12px"></textarea><button class="primary" onclick="sendSupport()">SEND</button></section>
+<section id="adminPanel" class="panel hidden"><h2>Admin</h2><button class="secondary" onclick="adminMaintenance(false)">Start Bot</button> <button class="danger" onclick="adminMaintenance(true)">Stop Bot</button><div id="adminMessages"></div></section>
 </main>
 <nav class="bottom">
 <button class="nav active" data-page="dashboard" onclick="go('dashboard')"><span class="ico">⌂</span>Dashboard</button>
@@ -204,6 +216,7 @@ input{width:100%;background:#08192d;border:1px solid #345071;color:white;padding
 <script>
 const tg=window.Telegram?.WebApp; if(tg){tg.ready();tg.expand();tg.setHeaderColor('#081426');tg.setBackgroundColor('#081426')}
 const initData=tg?.initData||'';
+let sessionToken=localStorage.getItem('ga_session')||''; const inTelegram=!!initData;
 let profile=null,selectedTarget=null,currentGame=null,level='easy',tttBoard=Array(9).fill(''),tttTurn='X',tttBusy=false,channelsVerified=false,lastAcceptedInviteId=0;
 const games=[
  ['Tic-Tac-Toe','❎','Playable now'],
@@ -218,7 +231,11 @@ const games=[
 ];
 function go(page){document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));document.getElementById(page).classList.add('active');document.querySelectorAll('.nav').forEach(n=>n.classList.toggle('active',n.dataset.page===page));if(page==='leaderboard')loadLeaderboard();if(page==='invite')loadInvites();if(page==='dashboard'){loadProfile();loadGlobalStats();}window.scrollTo(0,0)}
 function toast(msg){const t=document.getElementById('toast');t.innerHTML=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),9000)}
-async function api(path,body){const r=await fetch(path,{method:body?'POST':'GET',headers:{'Content-Type':'application/json','X-Telegram-Init-Data':initData},body:body?JSON.stringify(body):undefined});const d=await r.json();if(!r.ok)throw Error(d.error||'Request failed');return d}
+async function api(path,body){const r=await fetch(path,{method:body?'POST':'GET',headers:{'Content-Type':'application/json','X-Telegram-Init-Data':initData,'X-Session-Token':sessionToken},body:body?JSON.stringify(body):undefined});const d=await r.json();if(!r.ok)throw Error(d.error||'Request failed');return d}
+async function accountAction(action){const username=document.getElementById('authUsername').value.trim(),password=document.getElementById('authPassword').value;const msg=document.getElementById('authMessage');try{const r=await fetch('/api/auth/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username,password})});const d=await r.json();if(!r.ok)throw Error(d.error||'Unable to sign in');sessionToken=d.token;localStorage.setItem('ga_session',sessionToken);document.getElementById('accountGate').classList.add('hidden');document.getElementById('websiteSupport').classList.remove('hidden');await bootApp()}catch(e){msg.textContent=e.message}}
+async function sendSupport(){try{await api('/api/support',{message:document.getElementById('supportText').value});document.getElementById('supportText').value='';toast('Support message sent.')}catch(e){showError(e)}}
+async function adminMaintenance(stopped){try{await api('/api/admin/maintenance',{stopped});toast(stopped?'Bot stopped.':'Bot started.')}catch(e){showError(e)}}
+async function bootApp(){try{const x=await api('/api/bootstrap');if(x.maintenance&&!x.admin){document.getElementById('maintenanceGate').classList.remove('hidden');return}if(x.admin)document.getElementById('adminPanel').classList.remove('hidden');if(inTelegram&&!x.channel_verified)document.getElementById('channelGate').classList.remove('hidden');else document.getElementById('channelGate').classList.add('hidden');renderGames();loadProfile();loadGlobalStats();if(!inTelegram)document.getElementById('websiteSupport').classList.remove('hidden')}catch(e){if(!inTelegram)document.getElementById('accountGate').classList.remove('hidden');else showError(e)}}
 function showError(e){toast('⚠️ '+e.message)}
 async function loadProfile(){try{profile=await api('/api/profile');document.getElementById('points').textContent=profile.points;document.getElementById('wins').textContent=profile.wins;document.getElementById('losses').textContent=profile.losses;document.getElementById('specialId').textContent=profile.special_id;document.getElementById('inviteLink').value=profile.invite_link}catch(e){showError(e)}}
 async function loadGlobalStats(){try{const s=await api('/api/statistics');document.getElementById('globalUsers').textContent=s.total_users;document.getElementById('globalGames').textContent=s.total_games;document.getElementById('globalWins').textContent=s.total_wins;document.getElementById('globalLosses').textContent=s.total_losses}catch(e){showError(e)}}
@@ -336,7 +353,7 @@ function playRPS(user){let opts=['Rock','Paper','Scissors'],cpu=opts[Math.floor(
 async function finishMini(won,message){if(miniFinished)return;miniFinished=true;clearInterval(miniTimer);document.getElementById('miniFeedback').textContent=message;try{await api('/api/result',{game:miniGameName,outcome:won?'win':'loss',opponent:'Computer'});await loadProfile()}catch(e){showError(e)}}
 
 
-renderGames();loadProfile();setInterval(poll,1800);
+bootApp();setInterval(poll,1800);
 </script>
 </body></html>"""
 
@@ -368,6 +385,11 @@ def init_db():
           game TEXT NOT NULL, outcome TEXT NOT NULL,
           opponent TEXT, created REAL NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS accounts(username TEXT PRIMARY KEY, password_hash TEXT NOT NULL, tg_id INTEGER UNIQUE NOT NULL);
+        CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, tg_id INTEGER NOT NULL, expires REAL NOT NULL);
+        CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS support_messages(id INTEGER PRIMARY KEY AUTOINCREMENT, tg_id INTEGER NOT NULL, username TEXT, message TEXT NOT NULL, reply TEXT DEFAULT '', status TEXT DEFAULT 'open', created REAL NOT NULL);
+        CREATE TABLE IF NOT EXISTS channel_checks(tg_id INTEGER PRIMARY KEY, verified INTEGER DEFAULT 0);
         """)
         c.commit()
 
@@ -432,13 +454,73 @@ def verify_init_data(init_data):
 
 def authorized(request):
     uid = verify_init_data(request.headers.get("X-Telegram-Init-Data", ""))
+    if uid and not get_user(uid):
+        uid = None
+    if not uid:
+        token = request.headers.get("X-Session-Token", "")
+        if token:
+            with db() as c:
+                row = c.execute("SELECT tg_id FROM sessions WHERE token=? AND expires>?", (token, time.time())).fetchone()
+            if row: uid = int(row["tg_id"])
     if not uid or not get_user(uid):
-        raise web.HTTPUnauthorized(text=json.dumps({"error": "Open this Mini App from the Gamers Arena bot."}),
-                                    content_type="application/json")
+        raise web.HTTPUnauthorized(text=json.dumps({"error": "Please log in first."}), content_type="application/json")
     with db() as c:
-        c.execute("UPDATE users SET last_seen=? WHERE tg_id=?", (time.time(), uid))
-        c.commit()
+        c.execute("UPDATE users SET last_seen=? WHERE tg_id=?", (time.time(), uid)); c.commit()
     return uid
+
+
+def is_admin(uid):
+    return bool(ADMIN_TG_ID and uid == ADMIN_TG_ID)
+
+
+async def api_auth(request):
+    data = await request.json(); action=request.match_info["action"]
+    username=str(data.get("username","")).strip().lower(); password=str(data.get("password",""))
+    if not re.fullmatch(r"[a-z0-9_]{3,24}", username): return json_response({"error":"Username must be 3-24 characters (letters, numbers, underscore)."},400)
+    if len(password)<8: return json_response({"error":"Password must contain at least 8 characters."},400)
+    with db() as c:
+        row=c.execute("SELECT * FROM accounts WHERE username=?",(username,)).fetchone()
+        if action=="register":
+            if row: return json_response({"error":"That username is already taken."},409)
+            uid=-int(time.time()*1000)-secrets.randbelow(99999)
+            special="GA-"+secrets.token_hex(3).upper()
+            c.execute("INSERT INTO users(tg_id,username,first_name,special_id,created) VALUES(?,?,?,?,?)",(uid,username,username,special,time.time()))
+            digest=hashlib.pbkdf2_hmac("sha256",password.encode(),username.encode(),180000).hex()
+            c.execute("INSERT INTO accounts(username,password_hash,tg_id) VALUES(?,?,?)",(username,digest,uid))
+        elif action=="login":
+            digest=hashlib.pbkdf2_hmac("sha256",password.encode(),username.encode(),180000).hex()
+            if not row or not hmac.compare_digest(row["password_hash"],digest): return json_response({"error":"Incorrect username or password."},401)
+            uid=int(row["tg_id"])
+        else: return json_response({"error":"Invalid action."},404)
+        token=secrets.token_urlsafe(36); c.execute("INSERT INTO sessions(token,tg_id,expires) VALUES(?,?,?)",(token,uid,time.time()+60*60*24*30)); c.commit()
+    return json_response({"ok":True,"token":token})
+
+
+async def api_bootstrap(request):
+    uid=authorized(request)
+    with db() as c:
+        setting=c.execute("SELECT value FROM settings WHERE key='maintenance'").fetchone()
+        checked=c.execute("SELECT verified FROM channel_checks WHERE tg_id=?",(uid,)).fetchone()
+    return json_response({"maintenance":bool(setting and setting["value"]=="1"),"admin":is_admin(uid),"channel_verified":bool(checked and checked["verified"])})
+
+
+async def api_support(request):
+    uid=authorized(request); data=await request.json(); message=str(data.get("message","")).strip()
+    if not message or len(message)>3000: return json_response({"error":"Message must be 1-3000 characters."},400)
+    with db() as c:
+        u=c.execute("SELECT username FROM users WHERE tg_id=?",(uid,)).fetchone()
+        c.execute("INSERT INTO support_messages(tg_id,username,message,created) VALUES(?,?,?,?)",(uid,u["username"],message,time.time())); c.commit()
+    try: await request.app["telegram_app"].bot.send_message(chat_id="@Elior_plus",text=f"Website support from {u['username']} (ID {uid}):\n\n{message}")
+    except Exception: log.exception("Support notification failed")
+    return json_response({"ok":True})
+
+
+async def api_admin_maintenance(request):
+    uid=authorized(request)
+    if not is_admin(uid): return json_response({"error":"Admin only."},403)
+    data=await request.json(); stopped="1" if data.get("stopped") else "0"
+    with db() as c: c.execute("INSERT OR REPLACE INTO settings(key,value) VALUES('maintenance',?)",(stopped,)); c.commit()
+    return json_response({"ok":True})
 
 
 def json_response(data, status=200):
@@ -465,6 +547,7 @@ async def api_verify_channels(request):
         joined = member_dev.status in allowed and member_official.status in allowed
         if not joined:
             return json_response({"joined": False, "message": "Not verified yet. Please join BOTH channels, return here, and tap I HAVE JOINED again."})
+        with db() as c: c.execute("INSERT OR REPLACE INTO channel_checks(tg_id,verified) VALUES(?,1)",(uid,)); c.commit()
         return json_response({"joined": True})
     except Exception:
         log.exception("Channel membership verification failed")
@@ -692,6 +775,10 @@ async def post_init(application):
     app = web.Application()
     app["telegram_app"] = application
     app.router.add_get("/", index)
+    app.router.add_post("/api/auth/{action:login|register}", api_auth)
+    app.router.add_get("/api/bootstrap", api_bootstrap)
+    app.router.add_post("/api/support", api_support)
+    app.router.add_post("/api/admin/maintenance", api_admin_maintenance)
     app.router.add_get("/api/profile", api_profile)
     app.router.add_get("/api/statistics", api_statistics)
     app.router.add_post("/api/verify-channels", api_verify_channels)
