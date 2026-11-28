@@ -51,6 +51,8 @@ from telegram.ext import (
 BOT_TOKEN = os.getenv("BOT_TOKEN", "PASTE_BOT_TOKEN_HERE")
 WEBAPP_URL = os.getenv("WEBAPP_URL", "https://YOUR-HTTPS-HOST/")
 SUPPORT_URL = "https://t.me/Gamersx_arena"
+DEV_CHANNEL_URL = "https://t.me/Elior_updates"
+OFFICIAL_CHANNEL_URL = "https://t.me/gamers_arena_channel"
 BOT_USERNAME = os.getenv("BOT_USERNAME", "Gamersx_zone_bot").lstrip("@")
 SUPPORT_CHAT_ID = os.getenv("SUPPORT_CHAT_ID", "@Gamersx_arena")
 PORT = int(os.getenv("PORT", "8080"))
@@ -101,7 +103,7 @@ input{width:100%;background:#08192d;border:1px solid #345071;color:white;padding
 .bottom{position:fixed;bottom:0;left:0;right:0;background:#09182beF;backdrop-filter:blur(14px);border-top:1px solid #ffffff15;display:flex;justify-content:space-around;padding:9px 4px calc(9px + env(safe-area-inset-bottom));z-index:10}
 .nav{background:transparent;color:#91a7c4;font-size:10px;display:flex;flex-direction:column;align-items:center;gap:4px;padding:4px 5px;min-width:52px}.nav .ico{font-size:20px}.nav.active{color:#69a8ff}
 .back{background:transparent;color:#b9d3f7;font-weight:bold;padding:8px 0;margin:0 0 7px}
-.board{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px auto;max-width:330px}
+.board{position:relative;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px auto;max-width:330px}
 .cell{aspect-ratio:1;background:#183656;border:1px solid #ffffff18;border-radius:15px;font-size:48px;font-weight:900;color:white}.cell.winning{background:#176b55;box-shadow:0 0 0 2px #45e0a0}.arcade-board{display:grid;gap:5px;max-width:360px;margin:14px auto}.c4-board{grid-template-columns:repeat(7,1fr);background:#17539a;padding:8px;border-radius:14px}.c4-cell{aspect-ratio:1;border-radius:50%;background:#07172a;border:2px solid #ffffff22;font-size:0}.c4-cell.red{background:#f05b58}.c4-cell.yellow{background:#ffd34f}.rack{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0}.rack button{background:#e8d6a5;color:#182338;border-radius:9px;padding:12px;font-size:20px;font-weight:900;min-width:38px}.rack button.used{opacity:.25}.fruit-canvas{width:100%;height:420px;display:block;background:linear-gradient(#83c9e9,#d9f2ff);border-radius:16px;touch-action:none}.rebus-clue{display:flex;align-items:center;justify-content:center;gap:14px;font-size:52px;padding:20px 6px;flex-wrap:wrap}.rebus-part{background:#183656;border-radius:14px;padding:10px 14px}
 .levels{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.level{background:#203b5d;padding:12px 5px;border-radius:12px;font-weight:bold}.level.selected{background:#176fe8}
 .invitebox{border:1px solid #3b6594;background:#0c1e35;border-radius:15px;padding:14px;margin:10px 0}
@@ -139,7 +141,7 @@ input{width:100%;background:#08192d;border:1px solid #345071;color:white;padding
     <div class="idrow"><div id="specialId" class="idvalue">Loading...</div><button class="copy" onclick="copyId()">COPY</button></div>
     <div class="muted" style="margin-top:9px">Keep this ID. Friends can use it to connect with you and send game invitations.</div>
   </div>
-  <div class="panel"><b>Welcome to Gamers Arena!</b><p class="muted">Challenge friends, play exciting games, improve your scores and climb the leaderboard. Play solo or connect with another player. Every qualifying win earns 10 game points.</p></div>
+  <div class="panel"><b>Welcome to Gamers Arena!</b><p class="muted">Challenge friends, play exciting games, improve your scores and climb the leaderboard. Play solo or connect with another player. Every qualifying win earns 10 game points.</p><div class="row" style="margin-top:12px"><a class="secondary" href="https://t.me/Elior_updates" target="_blank" rel="noopener">🛠️ Dev Channel</a><a class="secondary" href="https://t.me/gamers_arena_channel" target="_blank" rel="noopener">📢 Official Channel</a></div></div>
 </section>
 
 <section id="arena" class="page">
@@ -233,7 +235,7 @@ function renderGames(){document.getElementById('gamesGrid').innerHTML=games.map(
 function chooseGame(i){const g=games[i];if(g[0]==='Endless Run'){runnerOpen();return}if(g[0]==='Tic-Tac-Toe'){startTicTacToe();return}if(g[0]==='Bike Race'){go('race');startRace();return}if(g[0]==='Connect Four'){startConnectFour();return}if(g[0]==='Scrabble'){startScrabble();return}if(g[0]==='Fruit Slice'){startFruitSlice();return}startMiniGame(g[0]);}
 function startTicTacToe(){currentGame='Tic-Tac-Toe';tttBoard=Array(9).fill('');tttTurn='X';tttBusy=false;go('game');document.getElementById('gameContent').innerHTML=`<h2>❎ Tic-Tac-Toe</h2><p class="muted">Choose your difficulty.</p><div class="levels"><button class="level selected" onclick="setLevel('easy',this)">Easy</button><button class="level" onclick="setLevel('hard',this)">Hard</button><button class="level" onclick="setLevel('difficult',this)">Difficult</button></div><p class="muted" id="tttStatus">You are X. Tap a square to play.</p><div class="board" id="tttBoard"></div><p class="muted">A new round starts automatically after each result.</p>`;drawBoard()}
 function setLevel(l,el){level=l;document.querySelectorAll('.level').forEach(x=>x.classList.remove('selected'));el.classList.add('selected')}
-function drawBoard(winLine=[]){document.getElementById('tttBoard').innerHTML=tttBoard.map((v,i)=>`<button class="cell ${winLine.includes(i)?'winning':''}" onclick="tttMove(${i})">${v}</button>`).join('')}
+function drawBoard(winLine=[]){const el=document.getElementById('tttBoard');if(!el)return;const cells=tttBoard.map((v,i)=>`<button class="cell ${winLine.includes(i)?'winning':''}" onclick="tttMove(${i})">${v}</button>`).join('');let line='';if(winLine.length===3){const a=winLine[0],b=winLine[2],x1=50+(a%3)*100,y1=50+Math.floor(a/3)*100,x2=50+(b%3)*100,y2=50+Math.floor(b/3)*100;line=`<svg viewBox="0 0 300 300" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible"><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#ff5c65" stroke-width="9" stroke-linecap="round"/></svg>`}el.innerHTML=cells+line}
 function winningLine(b){for(const line of [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]]){const [a,c,d]=line;if(b[a]&&b[a]===b[c]&&b[a]===b[d])return line}return null}
 function winner(b){const line=winningLine(b);if(line)return b[line[0]];return b.every(Boolean)?'draw':null}
 async function tttMove(i){if(tttBusy||tttBoard[i]||winner(tttBoard))return;tttBoard[i]='X';drawBoard();let w=winner(tttBoard);if(w){await finishTtt(w);return}tttBusy=true;document.getElementById('tttStatus').textContent='Computer is thinking...';setTimeout(async()=>{const m=computerMove(tttBoard,level);if(m>=0)tttBoard[m]='O';drawBoard();tttBusy=false;w=winner(tttBoard);if(w)await finishTtt(w);else document.getElementById('tttStatus').textContent='Your turn.'},450)}
@@ -281,7 +283,7 @@ function startMiniGame(name){miniGameName=name;currentGame=name;miniFinished=fal
 // CONNECT FOUR: a complete 7-column, 6-row game against a simple computer opponent.
 let c4Board=[],c4Busy=false,c4Over=false;
 function startConnectFour(){currentGame='Connect Four';c4Board=Array.from({length:6},()=>Array(7).fill(0));c4Busy=false;c4Over=false;go('game');document.getElementById('gameContent').innerHTML='<h2>🔴 Connect Four</h2><p class="muted">You are red. Tap a column to drop a disc. Connect four in a row, column or diagonal before the computer.</p><div id="c4Status" class="panel">Your turn — red.</div><div id="c4Board" class="arcade-board c4-board"></div><button class="secondary" onclick="startConnectFour()">Restart game</button>';drawC4()}
-function drawC4(){const el=document.getElementById('c4Board');if(!el)return;el.innerHTML=Array.from({length:7},(_,c)=>`<button class="c4-cell" onclick="c4Drop(${c})" aria-label="Drop in column ${c+1}"></button>`).join('');const cells=el.children;for(let r=0;r<6;r++)for(let c=0;c<7;c++){const cell=cells[r*7+c];cell.classList.toggle('red',c4Board[r][c]===1);cell.classList.toggle('yellow',c4Board[r][c]===2)}}
+function drawC4(){const el=document.getElementById('c4Board');if(!el)return;el.innerHTML=Array.from({length:42},(_,i)=>{const r=Math.floor(i/7),c=i%7;return `<button class="c4-cell ${c4Board[r][c]===1?'red':c4Board[r][c]===2?'yellow':''}" onclick="c4Drop(${c})" aria-label="Drop in column ${c+1}"></button>`}).join('')}
 function c4Place(col,player){for(let r=5;r>=0;r--)if(!c4Board[r][col]){c4Board[r][col]=player;return true}return false}
 function c4Winner(){for(let r=0;r<6;r++)for(let c=0;c<7;c++){let p=c4Board[r][c];if(!p)continue;for(const [dr,dc] of [[0,1],[1,0],[1,1],[1,-1]]){let ok=true;for(let k=1;k<4;k++){let rr=r+dr*k,cc=c+dc*k;if(rr<0||rr>=6||cc<0||cc>=7||c4Board[rr][cc]!==p){ok=false;break}}if(ok)return p}}return c4Board[0].every(Boolean)?3:0}
 async function c4Finish(player){if(c4Over)return;c4Over=true;c4Busy=true;const msg=player===1?'You connected four! +10 points':player===2?'Computer connected four. Try again!':'The board is full. It is a draw.';document.getElementById('c4Status').textContent=msg;toast(msg);try{await api('/api/result',{game:'Connect Four',outcome:player===1?'win':player===2?'loss':'draw',opponent:'Computer'});await loadProfile()}catch(e){showError(e)} }
@@ -644,6 +646,8 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     ensure_user(user, start_arg)
     keyboard = InlineKeyboardMarkup([
         [InlineKeyboardButton("🎮 PLAY GAME", web_app=WebAppInfo(url=WEBAPP_URL))],
+        [InlineKeyboardButton("🛠️ DEV CHANNEL", url=DEV_CHANNEL_URL),
+         InlineKeyboardButton("📢 OFFICIAL CHANNEL", url=OFFICIAL_CHANNEL_URL)],
         [InlineKeyboardButton("🎧 CONTACT SUPPORT", url=SUPPORT_URL)]
     ])
     text = (
