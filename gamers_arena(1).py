@@ -21,12 +21,9 @@
 # - Telegram invitation notification with OPEN INVITATION button if app is closed
 # - Accept/deny invitations
 # - Solo Tic-Tac-Toe with a clickable 3x3 board and difficulty levels
-# - Bike Race with responsive canvas, steering, acceleration, obstacles and finish line
-# - Riddles, audio Spelling Bee, General Knowledge, RPS, number, word, dice, math,
-#   memory, mystery and emoji challenges, each with a 20-second round timer
+# - Riddles, audio Spelling Bee, General Knowledge, math, memory and picture-word challenges, each with a 20-second round timer
 # - SQLite profiles, points, wins/losses, invitations and leaderboard
 # - Group announcements for completed game results
-# - Original endless-runner game with swipe controls, coins, missions, unlocks and rewards
 
 import asyncio
 import hashlib
@@ -116,12 +113,6 @@ input{width:100%;background:#08192d;border:1px solid #345071;color:white;padding
 .leader{display:grid;grid-template-columns:34px 1fr auto;gap:9px;align-items:center;padding:12px 4px;border-bottom:1px solid #ffffff12}
 .rank{background:#1c3e65;border-radius:10px;text-align:center;padding:8px;font-weight:bold}.leader small{color:var(--muted)}
 .hidden{display:none!important}
-#runnerPage{position:fixed;inset:0;z-index:50;background:#071323;overflow:auto;padding:env(safe-area-inset-top) 12px env(safe-area-inset-bottom)}
-.runner-head{display:flex;justify-content:space-between;align-items:center;padding:8px 4px}.runner-card{background:linear-gradient(145deg,#17385f,#0d1c31);border:1px solid #ffffff18;border-radius:17px;padding:14px;margin:10px 0}
-#runnerCanvas{width:100%;height:min(66vh,620px);display:block;background:#8bc5dc;border-radius:16px;touch-action:none}
-.runner-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}.runner-actions button{padding:13px;border-radius:12px;background:#1c4775;font-weight:800}
-.runner-menu{display:grid;grid-template-columns:repeat(2,1fr);gap:9px}.runner-menu button{padding:14px 8px;border-radius:13px;background:#1b3b60;font-weight:800}
-.runner-small{font-size:12px;color:#b3c8e2}.runner-stat{display:inline-block;margin-right:12px;font-weight:900}
 </style>
 </head>
 <body>
@@ -141,7 +132,8 @@ input{width:100%;background:#08192d;border:1px solid #345071;color:white;padding
     <div class="idrow"><div id="specialId" class="idvalue">Loading...</div><button class="copy" onclick="copyId()">COPY</button></div>
     <div class="muted" style="margin-top:9px">Keep this ID. Friends can use it to connect with you and send game invitations.</div>
   </div>
-  <div class="panel"><b>Welcome to Gamers Arena!</b><p class="muted">Challenge friends, play exciting games, improve your scores and climb the leaderboard. Play solo or connect with another player. Every qualifying win earns 10 game points.</p><div class="row" style="margin-top:12px"><a class="secondary" href="https://t.me/Elior_updates" target="_blank" rel="noopener">🛠️ Dev Channel</a><a class="secondary" href="https://t.me/gamers_arena_channel" target="_blank" rel="noopener">📢 Official Channel</a></div></div>
+  <div class="panel"><b>Welcome to Gamers Arena!</b><p class="muted">Challenge friends, play exciting games, improve your scores and climb the leaderboard. Play solo or connect with another player. Every qualifying win earns 10 game points.</p></div>
+  <div class="panel" id="channelPanel"><b>📢 JOIN OUR OFFICIAL CHANNELS</b><p class="muted">Join both channels, then tap the button below. The bot will check your actual Telegram membership.</p><a class="primary" style="display:block;text-align:center;text-decoration:none;margin:10px 0" href="https://t.me/Elior_updates" target="_blank" rel="noopener">🛠️ JOIN DEV CHANNEL</a><a class="primary" style="display:block;text-align:center;text-decoration:none" href="https://t.me/gamers_arena_channel" target="_blank" rel="noopener">📢 JOIN OFFICIAL CHANNEL</a><button id="verifyChannelsBtn" class="primary" style="display:block;width:100%;margin-top:14px;font-size:17px" onclick="verifyChannels()">✅ I HAVE JOINED</button><p id="channelVerifyStatus" class="muted" style="text-align:center;margin-bottom:0">Join both channels, then verify here.</p></div>
 </section>
 
 <section id="arena" class="page">
@@ -179,31 +171,7 @@ input{width:100%;background:#08192d;border:1px solid #345071;color:white;padding
   <div id="gameContent"></div>
 </section>
 
-<section id="runnerPage" class="hidden">
- <div class="runner-head"><b>🏃 ARENA RUNNER</b><button class="secondary" onclick="runnerExit()">✕ EXIT</button></div>
- <div id="runnerMenu" class="runner-card">
-  <h2>Endless Run</h2><p class="muted">Run as far as you can. Swipe to change lanes, jump and slide. Collect coins and complete missions.</p>
-  <div class="runner-card"><span class="runner-stat">🪙 <span id="menuCoins">0</span></span><span class="runner-stat">🏆 Best: <span id="menuBest">0</span></span></div>
-  <div class="runner-menu"><button onclick="runnerStart()">▶ PLAY</button><button onclick="runnerShow('missions')">🎯 MISSIONS</button><button onclick="runnerShow('characters')">🧍 CHARACTERS</button><button onclick="runnerShow('upgrades')">⚡ UPGRADES</button><button onclick="runnerShow('rewards')">🎁 REWARDS</button><button onclick="runnerExit()">↩ GAME ZONE</button></div>
-  <p class="runner-small">Original Gamers Arena runner. New missions and rewards are saved on this device.</p>
- </div>
- <div id="runnerSub" class="runner-card hidden"></div>
- <div id="runnerPlay" class="hidden"><div class="runner-head"><span>🏆 <b id="runScore">0</b></span><span>🪙 <b id="runCoins">0</b></span><span>BEST <b id="runBest">0</b></span></div><canvas id="runnerCanvas" width="420" height="700"></canvas><p class="runner-small">Swipe ↑ jump · ↓ slide · ← → change lane</p></div>
- <div id="runnerResult" class="runner-card hidden"></div>
-</section>
-<section id="race" class="page">
-  <button class="back" onclick="stopRace();go('dashboard')">← Back to Dashboard</button>
-  <h2>🏍️ Bike Race</h2>
-  <div class="panel"><div class="row"><div><span class="muted">SPEED</span><b id="speed" style="display:block;font-size:22px">0 km/h</b></div><div><span class="muted">DISTANCE</span><b id="distance" style="display:block;font-size:22px">0 / 500 m</b></div></div><p class="muted">Use LEFT and RIGHT to avoid obstacles. Hold ACCELERATE to move faster. Reach 500 m to finish.</p></div>
-  <canvas id="raceCanvas" width="360" height="520"></canvas>
-  <div class="race-controls">
-    <button class="control steer" id="leftBtn">⬅ LEFT</button>
-    <button class="control steer" id="rightBtn">RIGHT ➡</button>
-    <button class="control accelerate" id="gasBtn">⚡ ACCELERATE</button>
-    <button class="control brake" id="brakeBtn">BRAKE</button>
-  </div>
-  <button class="primary" onclick="startRace()">RESTART RACE</button>
-</section>
+
 </main>
 <nav class="bottom">
 <button class="nav active" data-page="dashboard" onclick="go('dashboard')"><span class="ico">⌂</span>Dashboard</button>
@@ -215,24 +183,27 @@ input{width:100%;background:#08192d;border:1px solid #345071;color:white;padding
 <script>
 const tg=window.Telegram?.WebApp; if(tg){tg.ready();tg.expand();tg.setHeaderColor('#081426');tg.setBackgroundColor('#081426')}
 const initData=tg?.initData||'';
-let profile=null,selectedTarget=null,currentGame=null,level='easy',tttBoard=Array(9).fill(''),tttTurn='X',tttBusy=false;
+let profile=null,selectedTarget=null,currentGame=null,level='easy',tttBoard=Array(9).fill(''),tttTurn='X',tttBusy=false,channelsVerified=false;
 const games=[
- ['Tic-Tac-Toe','❎','Playable now'],['Bike Race','🏍️','Playable now'],['Endless Run','🏃','Swipe to run forever'],
+ ['Tic-Tac-Toe','❎','Playable now'],
  ['Riddles','🧩','20-second challenge'],
- ['General Knowledge','🧠','20-second quiz'],['Rock Paper Scissors','✊','Play a round'],
- ['Guess the Number','🔢','Find the number'],['Word Puzzle','🔤','Unscramble it'],
- ['Dice Game','🎲','Roll to win'],['Math Challenge','➗','Solve quickly'],
- ['Memory Challenge','🧠','Remember the sequence'],['Mystery Challenge','🕵️','Solve the clue'],
- ['Guess the Word','🧩','Solve picture clues'],['Connect Four','🔴','Play against the computer'],['Scrabble','🔠','Build a word with letter tiles'],['Fruit Slice','🍉','Swipe to slice the fruit']
+ ['General Knowledge','🧠','20-second quiz'],
+ ['Math Challenge','➗','Solve quickly'],
+ ['Memory Challenge','🧠','Remember the sequence'],
+ ['Guess the Word','🧩','Solve picture clues'],
+ ['Connect Four','🔴','Play against the computer'],
+ ['Scrabble','🔠','Build a word with letter tiles'],
+ ['Fruit Slice','🍉','Swipe to slice the fruit']
 ];
 function go(page){document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));document.getElementById(page).classList.add('active');document.querySelectorAll('.nav').forEach(n=>n.classList.toggle('active',n.dataset.page===page));if(page==='leaderboard')loadLeaderboard();if(page==='invite')loadInvites();if(page==='dashboard')loadProfile();window.scrollTo(0,0)}
 function toast(msg){const t=document.getElementById('toast');t.innerHTML=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),9000)}
 async function api(path,body){const r=await fetch(path,{method:body?'POST':'GET',headers:{'Content-Type':'application/json','X-Telegram-Init-Data':initData},body:body?JSON.stringify(body):undefined});const d=await r.json();if(!r.ok)throw Error(d.error||'Request failed');return d}
 function showError(e){toast('⚠️ '+e.message)}
 async function loadProfile(){try{profile=await api('/api/profile');document.getElementById('points').textContent=profile.points;document.getElementById('wins').textContent=profile.wins;document.getElementById('losses').textContent=profile.losses;document.getElementById('specialId').textContent=profile.special_id;document.getElementById('inviteLink').value=profile.invite_link}catch(e){showError(e)}}
+async function verifyChannels(){const btn=document.getElementById('verifyChannelsBtn'),status=document.getElementById('channelVerifyStatus');if(btn){btn.disabled=true;btn.textContent='CHECKING MEMBERSHIP...'}if(status)status.textContent='Checking both Telegram channels...';try{const r=await api('/api/verify-channels',{});channelsVerified=!!r.joined;if(channelsVerified){if(status)status.textContent='✅ Verified! You have joined both channels.';if(btn)btn.textContent='✅ MEMBERSHIP VERIFIED';toast('Channel membership verified!')}else{if(status)status.textContent=r.message||'You have not joined both channels yet. Join both and try again.';if(btn)btn.textContent='✅ I HAVE JOINED'}}catch(e){if(status)status.textContent=e.message;if(btn)btn.textContent='✅ I HAVE JOINED'}finally{if(btn)btn.disabled=false}}
 async function copyId(){try{await navigator.clipboard.writeText(profile.special_id);toast('Special User ID copied!')}catch(e){if(tg?.showPopup)tg.showPopup({message:'Your ID: '+profile.special_id});else toast('Your ID: '+profile.special_id)}}
 function renderGames(){document.getElementById('gamesGrid').innerHTML=games.map((g,i)=>`<button class="game" onclick="chooseGame(${i})"><span class="emoji">${g[1]}</span><b>${g[0]}</b><small>${g[2]}</small></button>`).join('')}
-function chooseGame(i){const g=games[i];if(g[0]==='Endless Run'){runnerOpen();return}if(g[0]==='Tic-Tac-Toe'){startTicTacToe();return}if(g[0]==='Bike Race'){go('race');startRace();return}if(g[0]==='Connect Four'){startConnectFour();return}if(g[0]==='Scrabble'){startScrabble();return}if(g[0]==='Fruit Slice'){startFruitSlice();return}startMiniGame(g[0]);}
+function chooseGame(i){const g=games[i];if(g[0]==='Tic-Tac-Toe'){startTicTacToe();return}if(g[0]==='Connect Four'){startConnectFour();return}if(g[0]==='Scrabble'){startScrabble();return}if(g[0]==='Fruit Slice'){startFruitSlice();return}startMiniGame(g[0]);}
 function startTicTacToe(){currentGame='Tic-Tac-Toe';tttBoard=Array(9).fill('');tttTurn='X';tttBusy=false;go('game');document.getElementById('gameContent').innerHTML=`<h2>❎ Tic-Tac-Toe</h2><p class="muted">Choose your difficulty.</p><div class="levels"><button class="level selected" onclick="setLevel('easy',this)">Easy</button><button class="level" onclick="setLevel('hard',this)">Hard</button><button class="level" onclick="setLevel('difficult',this)">Difficult</button></div><p class="muted" id="tttStatus">You are X. Tap a square to play.</p><div class="board" id="tttBoard"></div><p class="muted">A new round starts automatically after each result.</p>`;drawBoard()}
 function setLevel(l,el){level=l;document.querySelectorAll('.level').forEach(x=>x.classList.remove('selected'));el.classList.add('selected')}
 function drawBoard(winLine=[]){const el=document.getElementById('tttBoard');if(!el)return;const cells=tttBoard.map((v,i)=>`<button class="cell ${winLine.includes(i)?'winning':''}" onclick="tttMove(${i})">${v}</button>`).join('');let line='';if(winLine.length===3){const a=winLine[0],b=winLine[2],x1=50+(a%3)*100,y1=50+Math.floor(a/3)*100,x2=50+(b%3)*100,y2=50+Math.floor(b/3)*100;line=`<svg viewBox="0 0 300 300" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible"><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#ff5c65" stroke-width="9" stroke-linecap="round"/></svg>`}el.innerHTML=cells+line}
@@ -272,9 +243,7 @@ function startMiniGame(name){miniGameName=name;currentGame=name;miniFinished=fal
  else if(name==='Spelling Bee'){miniAnswer=wordBank[Math.floor(Math.random()*wordBank.length)].toLowerCase();q.innerHTML=`<h3>🎧 Listen carefully</h3><p class="muted">The word will be spoken aloud. It will not be displayed.</p><button class="primary" onclick="speakBeeWord()">🔊 PLAY WORD</button><input id="miniInput" autocomplete="off" placeholder="Type the word you heard"><button class="primary" onclick="checkTextAnswer()">SUBMIT SPELLING</button>`;setTimeout(speakBeeWord,250)}
  else if(name==='General Knowledge'){let x=knowledge[Math.floor(Math.random()*knowledge.length)];miniAnswer=String(x.a);q.innerHTML=`<h3>${x.q}</h3>${x.o.map((v,i)=>`<button class="primary" onclick="checkChoice('${i}')">${v}</button>`).join('')}`}
  else if(name==='Rock Paper Scissors'){q.innerHTML='<h3>Choose your move</h3><div class="grid"><button class="game" onclick="playRPS(\'Rock\')">✊ Rock</button><button class="game" onclick="playRPS(\'Paper\')">✋ Paper</button><button class="game" onclick="playRPS(\'Scissors\')">✌️ Scissors</button></div>'}
- else if(name==='Guess the Number'){miniSecret=String(1+Math.floor(Math.random()*10));q.innerHTML='<h3>Guess a number from 1 to 10</h3><input id="miniInput" type="number" min="1" max="10" placeholder="Your guess"><button class="primary" onclick="checkNumber()">GUESS</button>'}
  else if(name==='Word Puzzle'||name==='Word Game'){let w=wordBank[Math.floor(Math.random()*wordBank.length)];miniAnswer=w.toLowerCase();q.innerHTML=`<h3>${name==='Word Puzzle'?'Unscramble this word':'Find the correct word'}</h3><div style="font-size:28px;font-weight:900;letter-spacing:5px;text-align:center;padding:16px">${shuffleWord(w)}</div><input id="miniInput" placeholder="Your answer"><button class="primary" onclick="checkTextAnswer()">SUBMIT</button>`}
- else if(name==='Dice Game'){q.innerHTML='<h3>Roll your die. Get a higher number than the computer.</h3><button class="primary" onclick="rollDice()">🎲 ROLL DICE</button>'}
  else if(name==='Math Challenge'){let a=2+Math.floor(Math.random()*18),b=2+Math.floor(Math.random()*12);miniAnswer=String(a+b);q.innerHTML=`<h3>What is ${a} + ${b}?</h3><input id="miniInput" type="number" placeholder="Your answer"><button class="primary" onclick="checkTextAnswer()">SUBMIT</button>`}
  else if(name==='Memory Challenge'){let seq=Array.from({length:4},()=>1+Math.floor(Math.random()*9));miniAnswer=seq.join('');q.innerHTML=`<h3>Remember these numbers</h3><div id="memorySequence" style="font-size:34px;text-align:center;font-weight:900;padding:18px">${seq.join('  ')}</div><p class="muted">The numbers will disappear shortly.</p>`;setTimeout(()=>{let el=document.getElementById('memorySequence');if(el&& !miniFinished)el.innerHTML=`<input id="miniInput" placeholder="Enter all 4 digits" inputmode="numeric"><button class="primary" onclick="checkTextAnswer()">SUBMIT</button>`},1800)}
  else if(name==='Mystery Challenge'){miniAnswer='shadow';q.innerHTML='<h3>I follow you in the light but disappear in the dark. What am I?</h3><input id="miniInput" placeholder="Solve the mystery"><button class="primary" onclick="checkTextAnswer()">SUBMIT</button>'}
@@ -299,64 +268,57 @@ function drawScrabble(){const rack=document.getElementById('scrRack'),word=docum
 function selectScrTile(i){if(scrSelected.includes(i))scrSelected=scrSelected.filter(x=>x!==i);else if(scrSelected.length<7)scrSelected.push(i);drawScrabble()}
 async function submitScrabble(){const word=scrSelected.map(i=>scrRack[i]).join('');const fb=document.getElementById('scrFeedback');if(word.length<2){fb.textContent='Choose at least two letters.';return}if(!scrabbleWords.has(word)){fb.textContent=word+' is not in this game dictionary. Try another word.';return}const pts=[...word].reduce((n,ch)=>n+scrabbleValues[ch],0);scrScore+=pts;fb.textContent=`${word} accepted! +${pts} points. Your total is ${scrScore}.`;scrSelected=[];newScrabbleRack();drawScrabble();if(scrScore>=20){try{await api('/api/result',{game:'Scrabble',outcome:'win',opponent:'Word challenge'});await loadProfile()}catch(e){showError(e)}toast('Scrabble target reached! +10 game points.');scrScore=0;}}
 
-// FRUIT SLICE: swipe across fruit on the canvas; avoid letting too many fall.
+// FRUIT SLICE: touch/mouse swipes draw a visible knife and cut fruit along the swipe path.
 let fruitState=null;
-function startFruitSlice(){currentGame='Fruit Slice';go('game');document.getElementById('gameContent').innerHTML='<h2>🍉 Fruit Slice</h2><div class="panel"><b>Slice 12 fruits to win.</b><p class="muted">Swipe your finger across the fruit. You can also use your mouse. Do not let 5 fruits fall.</p><b id="fruitScore">Sliced: 0 / 12 · Missed: 0 / 5</b></div><canvas id="fruitCanvas" class="fruit-canvas" width="360" height="420"></canvas><button class="secondary" onclick="startFruitSlice()">Restart game</button>';const cv=document.getElementById('fruitCanvas'),cx=cv.getContext('2d');fruitState={cv,cx,items:[],score:0,miss:0,raf:0,last:performance.now(),pointer:false,prev:null,over:false,spawn:0};cv.onpointerdown=e=>{fruitState.pointer=true;fruitState.prev=fruitPos(e)};cv.onpointerup=()=>{fruitState.pointer=false;fruitState.prev=null};cv.onpointercancel=()=>{fruitState.pointer=false;fruitState.prev=null};cv.onpointermove=e=>{if(!fruitState?.pointer||fruitState.over)return;const pos=fruitPos(e);if(fruitState.prev){for(const f of fruitState.items){if(!f.sliced&&pointSegDist(f.x,f.y,fruitState.prev,pos)<f.r+8){f.sliced=true;fruitState.score++}}}fruitState.prev=pos;drawFruit()};fruitState.raf=requestAnimationFrame(fruitLoop)}
+function startFruitSlice(){
+ currentGame='Fruit Slice';go('game');
+ document.getElementById('gameContent').innerHTML='<h2>🍉 Fruit Slice</h2><div class="panel"><b>Slice 10 fruits to win.</b><p class="muted">Swipe quickly across the fruit. A knife and bright slicing trail will follow your finger. You can also use a mouse.</p><b id="fruitScore">Sliced: 0 / 10 · Missed: 0 / 8</b></div><canvas id="fruitCanvas" class="fruit-canvas" width="360" height="420"></canvas><button class="secondary" onclick="startFruitSlice()">Restart game</button>';
+ const cv=document.getElementById('fruitCanvas'),cx=cv.getContext('2d');
+ fruitState={cv,cx,items:[],score:0,miss:0,raf:0,last:performance.now(),pointer:false,prev:null,knife:null,trail:[],over:false,spawn:0};
+ cv.oncontextmenu=e=>e.preventDefault();
+ cv.onpointerdown=e=>{e.preventDefault();cv.setPointerCapture?.(e.pointerId);fruitState.pointer=true;fruitState.prev=fruitPos(e);fruitState.knife=fruitState.prev;for(const f of fruitState.items){if(!f.sliced&&Math.hypot(f.x-fruitState.prev.x,f.y-fruitState.prev.y)<f.r+24){f.sliced=true;fruitState.score++;}}};
+ cv.onpointerup=e=>{fruitState.pointer=false;fruitState.prev=null;};
+ cv.onpointercancel=()=>{fruitState.pointer=false;fruitState.prev=null;};
+ cv.onpointermove=e=>{
+  if(!fruitState?.pointer||fruitState.over)return;e.preventDefault();
+  const pos=fruitPos(e),prev=fruitState.prev;
+  if(prev){fruitState.trail.push({a:prev,b:pos,life:9});
+   for(const f of fruitState.items){if(!f.sliced&&pointSegDist(f.x,f.y,prev,pos)<f.r+32){f.sliced=true;fruitState.score++;}}
+  }
+  fruitState.prev=pos;fruitState.knife=pos;
+ };
+ fruitState.raf=requestAnimationFrame(fruitLoop);
+}
 function fruitPos(e){const r=fruitState.cv.getBoundingClientRect();return{x:(e.clientX-r.left)*fruitState.cv.width/r.width,y:(e.clientY-r.top)*fruitState.cv.height/r.height}}
 function pointSegDist(px,py,a,b){const dx=b.x-a.x,dy=b.y-a.y,t=Math.max(0,Math.min(1,((px-a.x)*dx+(py-a.y)*dy)/(dx*dx+dy*dy||1)));return Math.hypot(px-(a.x+t*dx),py-(a.y+t*dy))}
-function drawFruit(){if(!fruitState)return;const {cx,cv,items}=fruitState;cx.clearRect(0,0,cv.width,cv.height);for(const f of items){if(f.sliced)continue;cx.font='38px Arial';cx.textAlign='center';cx.fillText(f.emoji,f.x,f.y)}const label=document.getElementById('fruitScore');if(label)label.textContent=`Sliced: ${fruitState.score} / 12 · Missed: ${fruitState.miss} / 5`}
-function fruitLoop(ts){if(!fruitState||fruitState.over)return;const f=fruitState,dt=Math.min((ts-f.last)/16.67,2);f.last=ts;f.spawn+=dt;if(f.spawn>28){f.spawn=0;f.items.push({x:35+Math.random()*290,y:420,r:22,vy:-7-Math.random()*3,vx:(Math.random()-.5)*3,emoji:['🍉','🍊','🍎','🍌','🍍','🍓'][Math.floor(Math.random()*6)],sliced:false})}for(const x of f.items){if(x.sliced)continue;x.x+=x.vx*dt;x.y+=x.vy*dt;x.vy+=.16*dt;if(x.y>445){x.sliced=true;f.miss++}}f.items=f.items.filter(x=>!x.sliced||x.y<500);drawFruit();if(f.score>=12||f.miss>=5){f.over=true;cancelAnimationFrame(f.raf);const won=f.score>=12;toast(won?'Fruit Slice complete! +10 points.':'Too many fruits fell. Try again.');api('/api/result',{game:'Fruit Slice',outcome:won?'win':'loss',opponent:'Fruit Slice'}).then(loadProfile).catch(showError);return}f.raf=requestAnimationFrame(fruitLoop)}
+function drawFruit(){
+ if(!fruitState)return;const {cx,cv,items}=fruitState;cx.clearRect(0,0,cv.width,cv.height);
+ // Draw a soft horizon and ground so the fruit area is easy to see.
+ cx.fillStyle='rgba(255,255,255,.18)';cx.fillRect(0,365,cv.width,55);
+ for(const f of items){if(f.sliced)continue;cx.font='46px "Apple Color Emoji","Segoe UI Emoji",sans-serif';cx.textAlign='center';cx.textBaseline='middle';cx.fillText(f.emoji,f.x,f.y);}
+ fruitState.trail=fruitState.trail.filter(t=>t.life>0);
+ for(const t of fruitState.trail){cx.save();cx.globalAlpha=Math.min(1,t.life/9);cx.lineCap='round';cx.strokeStyle='#fff';cx.lineWidth=11;cx.beginPath();cx.moveTo(t.a.x,t.a.y);cx.lineTo(t.b.x,t.b.y);cx.stroke();cx.strokeStyle='#53f5ff';cx.lineWidth=5;cx.beginPath();cx.moveTo(t.a.x,t.a.y);cx.lineTo(t.b.x,t.b.y);cx.stroke();cx.restore();t.life--;}
+ // A visible silver knife follows the active pointer.
+ if(fruitState.pointer&&fruitState.knife){const p=fruitState.knife;cx.save();cx.translate(p.x,p.y);cx.rotate(-Math.PI/4);cx.fillStyle='#26384b';cx.fillRect(-6,0,12,36);cx.fillStyle='#e9f5ff';cx.beginPath();cx.moveTo(-8,2);cx.lineTo(0,-42);cx.lineTo(8,2);cx.closePath();cx.fill();cx.strokeStyle='#8aa8bd';cx.lineWidth=1.5;cx.stroke();cx.restore();}
+ const label=document.getElementById('fruitScore');if(label)label.textContent=`Sliced: ${fruitState.score} / 10 · Missed: ${fruitState.miss} / 8`;
+}
+function fruitLoop(ts){
+ if(!fruitState||fruitState.over)return;const f=fruitState,dt=Math.min((ts-f.last)/16.67,2);f.last=ts;f.spawn+=dt;
+ // Spawn one fruit less often, leaving plenty of time to aim and slice.
+ if(f.spawn>95){f.spawn=0;f.items.push({x:42+Math.random()*276,y:430,r:32,vy:-8.5-Math.random()*1.2,vx:(Math.random()-.5)*2.2,emoji:['🍉','🍊','🍎','🍌','🍍','🍓'][Math.floor(Math.random()*6)],sliced:false});}
+ for(const x of f.items){if(x.sliced)continue;x.x+=x.vx*dt;x.y+=x.vy*dt;x.vy+=.22*dt;if(x.y>445&&x.vy>0){x.sliced=true;f.miss++;}}
+ f.items=f.items.filter(x=>!x.sliced||x.y<500);drawFruit();
+ if(f.score>=10||f.miss>=8){f.over=true;cancelAnimationFrame(f.raf);const won=f.score>=10;toast(won?'Fruit Slice complete! +10 points.':'Too many fruits fell. Try again.');api('/api/result',{game:'Fruit Slice',outcome:won?'win':'loss',opponent:'Fruit Slice'}).then(loadProfile).catch(showError);return;}
+ f.raf=requestAnimationFrame(fruitLoop);
+}
 
 function startMiniTimer(){miniTimer=setInterval(()=>{if(miniFinished){clearInterval(miniTimer);return}miniSeconds--;let t=document.getElementById('miniTime'),b=document.getElementById('miniBar');if(t)t.textContent=miniSeconds;if(b)b.style.width=(miniSeconds*5)+'%';if(miniSeconds<=0){clearInterval(miniTimer);finishMini(false,'Time is up!')}} ,1000)}
 function speakBeeWord(){if(!('speechSynthesis' in window)){toast('Audio pronunciation is not supported by this browser.');return}speechSynthesis.cancel();let u=new SpeechSynthesisUtterance(miniAnswer);u.lang='en-US';u.rate=.78;speechSynthesis.speak(u)}
 function checkTextAnswer(){let el=document.getElementById('miniInput');if(!el)return;let v=el.value.trim().toLowerCase().replace(/[^a-z0-9]/g,'');let a=miniAnswer.toLowerCase().replace(/[^a-z0-9]/g,'');finishMini(v===a,v===a?'Correct!':'The correct answer was '+miniAnswer.toUpperCase()+'.')}
 function checkChoice(v){finishMini(v===miniAnswer,v===miniAnswer?'Correct answer!':'Not quite. Try another round!')}
-function checkNumber(){let v=document.getElementById('miniInput')?.value;if(String(v)===miniSecret)finishMini(true,'You guessed it!');else finishMini(false,'The number was '+miniSecret+'.')}
 function playRPS(user){let opts=['Rock','Paper','Scissors'],cpu=opts[Math.floor(Math.random()*3)];let win=user===cpu?'draw':(user==='Rock'&&cpu==='Scissors')||(user==='Paper'&&cpu==='Rock')||(user==='Scissors'&&cpu==='Paper');finishMini(win,`You: ${user} · Computer: ${cpu}. ${user===cpu?'It is a draw.':win?'You win!':'Computer wins!'}`)}
-function rollDice(){let a=1+Math.floor(Math.random()*6),b=1+Math.floor(Math.random()*6);finishMini(a>b,`You rolled ${a}. Computer rolled ${b}. ${a===b?'It is a draw.':a>b?'You win!':'Computer wins!'}`)}
 async function finishMini(won,message){if(miniFinished)return;miniFinished=true;clearInterval(miniTimer);document.getElementById('miniFeedback').textContent=message;try{await api('/api/result',{game:miniGameName,outcome:won?'win':'loss',opponent:'Computer'});await loadProfile()}catch(e){showError(e)}}
 
-let race={running:false,speed:0,distance:0,lane:0,road:0,obstacles:[],rivals:[],last:0,raf:0,gas:false,braking:false,ended:false};
-const canvas=document.getElementById('raceCanvas'),ctx=canvas.getContext('2d');
-function resizeRaceCanvas(){const dpr=Math.min(window.devicePixelRatio||1,2),rect=canvas.getBoundingClientRect();canvas.width=Math.max(320,Math.floor(rect.width*dpr));canvas.height=Math.floor(440*dpr)}
-function startRace(){cancelAnimationFrame(race.raf);resizeRaceCanvas();race={running:true,speed:0,distance:0,lane:0,road:0,obstacles:[],rivals:[],last:performance.now(),raf:0,gas:false,braking:false,ended:false};for(let i=0;i<8;i++)race.obstacles.push({y:-i*170-100,lane:Math.floor(Math.random()*3)-1,type:Math.random()<.5?'rock':'rough'});for(let i=0;i<3;i++)race.rivals.push({y:-i*240-160,lane:Math.floor(Math.random()*3)-1});race.raf=requestAnimationFrame(drawRace)}
-function stopRace(){race.running=false;cancelAnimationFrame(race.raf)}
-function finishRace(won){if(race.ended)return;race.ended=true;stopRace();toast(won?'🏁 Finish line reached! You won +10 points.':'Race ended. Try again!');api('/api/result',{game:'Bike Race',outcome:won?'win':'loss',opponent:'Race'}).then(loadProfile).catch(showError)}
-function drawRace(ts){if(!race.running)return;let dt=Math.min((ts-race.last)/16.67,2);race.last=ts;let w=canvas.width,h=canvas.height;ctx.clearRect(0,0,w,h);ctx.fillStyle='#315d40';ctx.fillRect(0,0,w,h);ctx.fillStyle='#4c4f55';ctx.fillRect(w*.12,0,w*.76,h);ctx.strokeStyle='#e7e7e7';ctx.lineWidth=Math.max(3,w*.009);ctx.setLineDash([w*.075,w*.065]);ctx.lineDashOffset=-(race.road% (w*.14));ctx.beginPath();ctx.moveTo(w*.373,0);ctx.lineTo(w*.373,h);ctx.moveTo(w*.627,0);ctx.lineTo(w*.627,h);ctx.stroke();ctx.setLineDash([]);
-race.road+=race.speed*.8*dt;race.distance+=race.speed*.0045*dt;race.speed=Math.max(0,Math.min(180,race.speed));let roadX=w*.12,roadW=w*.76,laneW=roadW/3;
-for(const o of race.obstacles){o.y+=race.speed*.8*dt;if(o.y>h+40){o.y=-100-Math.random()*250;o.lane=Math.floor(Math.random()*3)-1;o.type=Math.random()<.55?'rock':'rough'}let x=roadX+laneW*(o.lane+1)+laneW/2;if(o.type==='rock'){ctx.font=`${Math.floor(w*.075)}px Arial`;ctx.fillText('🪨',x-w*.035,o.y)}else{ctx.fillStyle='#8c7653';ctx.fillRect(x-laneW/2+5,o.y-10,laneW-10,20)}if(o.y>h*.78&&o.y<h*.91&&o.lane===race.lane){race.speed=Math.max(0,race.speed-2.2*dt)}}
-for(const r of race.rivals){r.y+=race.speed*.62*dt;if(r.y>h+50){r.y=-100-Math.random()*260;r.lane=Math.floor(Math.random()*3)-1}let x=roadX+laneW*(r.lane+1)+laneW/2;ctx.font=`${Math.floor(w*.09)}px Arial`;ctx.fillText('🏍️',x-w*.045,r.y)}
-let px=roadX+laneW*(race.lane+1)+laneW/2;ctx.font=`${Math.floor(w*.105)}px Arial`;ctx.fillText('🏍️',px-w*.052,h*.88);
-ctx.fillStyle='#fff';ctx.font=`bold ${Math.floor(w*.04)}px Arial`;ctx.fillText('FINISH: 500 m',w*.39,Math.max(25,h*.05));
-document.getElementById('speed').textContent=Math.round(race.speed)+' km/h';document.getElementById('distance').textContent=Math.floor(race.distance)+' / 500 m';if(race.distance>=500){finishRace(true);return}race.raf=requestAnimationFrame(drawRace)}
-function holdButton(id,down,up){const el=document.getElementById(id);el.addEventListener('pointerdown',e=>{e.preventDefault();down()});['pointerup','pointerleave','pointercancel'].forEach(ev=>el.addEventListener(ev,e=>{e.preventDefault();up()}))}
-holdButton('leftBtn',()=>race.lane=Math.max(-1,race.lane-1),()=>{});holdButton('rightBtn',()=>race.lane=Math.min(1,race.lane+1),()=>{});holdButton('gasBtn',()=>race.gas=true,()=>race.gas=false);holdButton('brakeBtn',()=>race.braking=true,()=>race.braking=false);
-setInterval(()=>{if(race.running){if(race.gas)race.speed=Math.min(180,race.speed+2.4);else if(race.braking)race.speed=Math.max(0,race.speed-4);else race.speed=Math.max(20,race.speed-.35)}},60);
-window.addEventListener('resize',()=>{if(race.running)resizeRaceCanvas()});
-
-// Original endless runner: swipe-only controls, endless procedural track, local missions/unlocks.
-let runner={active:false,raf:0,last:0,lane:0,playerY:0,jump:0,slide:0,speed:5,score:0,coins:0,objects:[],spawn:0,over:false};
-const runnerStoreKey='ga_runner_v1';
-function runnerData(){try{return JSON.parse(localStorage.getItem(runnerStoreKey))||{coins:0,best:0,runs:0,characters:['Rookie'],character:'Rookie',boost:0,claimed:[]}}catch(e){return {coins:0,best:0,runs:0,characters:['Rookie'],character:'Rookie',boost:0,claimed:[]}}}
-function saveRunner(d){localStorage.setItem(runnerStoreKey,JSON.stringify(d))}
-function runnerOpen(){document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));document.getElementById('runnerPage').classList.remove('hidden');runnerMenuRefresh();runnerShow('menu')}
-function runnerExit(){runnerStop();document.getElementById('runnerPage').classList.add('hidden');go('arena')}
-function runnerShow(which){runnerStop();const menu=document.getElementById('runnerMenu'),sub=document.getElementById('runnerSub'),play=document.getElementById('runnerPlay'),result=document.getElementById('runnerResult');[menu,sub,play,result].forEach(x=>x.classList.add('hidden'));if(which==='menu'){menu.classList.remove('hidden');runnerMenuRefresh();return}sub.classList.remove('hidden');let d=runnerData(),html='';
- if(which==='missions'){html='<h3>🎯 Missions</h3><p>Run 500 metres · Reward: 30 coins</p><p>Collect 25 coins in one run · Reward: 20 coins</p><p>Complete 3 runs · Reward: 25 coins</p><button class="primary" onclick="runnerShow(\'menu\')">BACK</button>'}
- if(which==='characters'){html='<h3>🧍 Characters</h3><p>Rookie — unlocked</p><p>Street Star — 150 coins</p><p>Neon Runner — 300 coins</p><button class="primary" onclick="runnerBuyCharacter(\'Street Star\',150)">UNLOCK STREET STAR</button><button class="primary" onclick="runnerBuyCharacter(\'Neon Runner\',300)">UNLOCK NEON RUNNER</button><button class="secondary" onclick="runnerShow(\'menu\')">BACK</button>'}
- if(which==='upgrades'){html='<h3>⚡ Upgrades</h3><p>Coin magnet upgrade · 100 coins</p><p>Score multiplier upgrade · 200 coins</p><button class="primary" onclick="runnerBuyUpgrade(100,\'magnet\')">BUY COIN MAGNET</button><button class="primary" onclick="runnerBuyUpgrade(200,\'multiplier\')">BUY SCORE BOOST</button><button class="secondary" onclick="runnerShow(\'menu\')">BACK</button>'}
- if(which==='rewards'){html=`<h3>🎁 Rewards</h3><p>Wallet coins: <b>${d.coins}</b></p><p>Best run: <b>${d.best}</b></p><p>Runs completed: <b>${d.runs}</b></p><p class="runner-small">Rewards are in-game coins and unlocks; they are not cash or Telegram Stars.</p><button class="secondary" onclick="runnerShow('menu')">BACK</button>`}
- sub.innerHTML=html;}
-function runnerMenuRefresh(){let d=runnerData();document.getElementById('menuCoins').textContent=d.coins;document.getElementById('menuBest').textContent=d.best}
-function runnerBuyCharacter(name,cost){let d=runnerData();if(d.characters.includes(name)){d.character=name;saveRunner(d);toast(name+' selected');return}if(d.coins<cost){toast('Not enough coins yet');return}d.coins-=cost;d.characters.push(name);d.character=name;saveRunner(d);runnerShow('characters');toast(name+' unlocked!')}
-function runnerBuyUpgrade(cost,key){let d=runnerData();if(d[key]){toast('Already upgraded');return}if(d.coins<cost){toast('Not enough coins yet');return}d.coins-=cost;d[key]=true;saveRunner(d);runnerShow('upgrades');toast('Upgrade purchased!')}
-function runnerStart(){const d=runnerData();runner={active:true,raf:0,last:0,lane:0,jump:0,slide:0,speed:5,score:0,coins:0,objects:[],spawn:0,over:false};document.getElementById('runnerMenu').classList.add('hidden');document.getElementById('runnerSub').classList.add('hidden');document.getElementById('runnerResult').classList.add('hidden');document.getElementById('runnerPlay').classList.remove('hidden');runnerDraw();runner.raf=requestAnimationFrame(runnerLoop)}
-function runnerStop(){runner.active=false;if(runner.raf)cancelAnimationFrame(runner.raf);runner.raf=0}
-function runnerSwipe(dx,dy){if(!runner.active)return;if(Math.abs(dx)>Math.abs(dy)){runner.lane=Math.max(-1,Math.min(1,runner.lane+(dx>0?1:-1)))}else if(dy<0){runner.jump=24;runner.slide=0}else{runner.slide=22;runner.jump=0}}
-let runnerTouch=null;const rc=document.getElementById('runnerCanvas');rc.addEventListener('pointerdown',e=>{runnerTouch={x:e.clientX,y:e.clientY};rc.setPointerCapture?.(e.pointerId)});rc.addEventListener('pointerup',e=>{if(!runnerTouch)return;runnerSwipe(e.clientX-runnerTouch.x,e.clientY-runnerTouch.y);runnerTouch=null});
-function runnerLoop(ts){if(!runner.active)return;let dt=Math.min(2,(ts-runner.last||16)/16);runner.last=ts;runner.score+=runner.speed*.12*dt;runner.speed=Math.min(13,5+runner.score/500);runner.spawn-=dt;if(runner.spawn<=0){let lane=Math.floor(Math.random()*3)-1;let type=Math.random()<.24?'coin':(Math.random()<.55?'barrier':'train');runner.objects.push({lane,y:-50,type,hit:false});runner.spawn=Math.max(20,48-runner.speed*2)}if(runner.jump>0)runner.jump-=dt;if(runner.slide>0)runner.slide-=dt;for(const o of runner.objects){o.y+=runner.speed*dt*5;if(!o.hit&&o.y>530&&o.y<630&&o.lane===runner.lane){if(o.type==='coin'){o.hit=true;runner.coins++}else if(runner.jump<=0&&runner.slide<=0){runnerFinish();return}else{o.hit=true}}}runner.objects=runner.objects.filter(o=>o.y<760&&!o.hit);runnerDraw();document.getElementById('runScore').textContent=Math.floor(runner.score);document.getElementById('runCoins').textContent=runner.coins;document.getElementById('runBest').textContent=runnerData().best;runner.raf=requestAnimationFrame(runnerLoop)}
-function runnerDraw(){let c=rc.getContext('2d'),w=rc.width,h=rc.height;c.clearRect(0,0,w,h);let sky=c.createLinearGradient(0,0,0,h);sky.addColorStop(0,'#76b9d2');sky.addColorStop(.42,'#d4e6d2');sky.addColorStop(.43,'#3e7657');sky.addColorStop(1,'#183e35');c.fillStyle=sky;c.fillRect(0,0,w,h);c.fillStyle='#343b45';c.beginPath();c.moveTo(w*.25,0);c.lineTo(w*.75,0);c.lineTo(w*.98,h);c.lineTo(w*.02,h);c.closePath();c.fill();c.strokeStyle='#d6d7c8';c.lineWidth=5;c.beginPath();c.moveTo(w*.5,0);c.lineTo(w*.5,h);c.stroke();for(let y=80;y<h;y+=100){c.strokeStyle='#ffffff45';c.lineWidth=3;c.beginPath();c.moveTo(w*.25,y);c.lineTo(w*.75,y);c.stroke()}for(const o of runner.objects){let x=w*(.5+o.lane*.19),sz=20+o.y*.045;if(o.type==='coin'){c.fillStyle='#ffd84a';c.beginPath();c.arc(x,o.y,sz*.45,0,Math.PI*2);c.fill()}else{c.fillStyle=o.type==='train'?'#d24e48':'#e9a13a';c.fillRect(x-sz*.65,o.y-sz,sz*1.3,sz*1.5);c.fillStyle='#fff7';c.fillRect(x-sz*.35,o.y-sz*.7,sz*.7,sz*.35)}}let x=w*(.5+runner.lane*.19),base=h*.82-(runner.jump>0?Math.sin((24-runner.jump)/24*Math.PI)*100:0);c.font='58px Arial';c.textAlign='center';c.fillText('🏃',x,base);if(runner.slide>0){c.fillStyle='#ffffff55';c.fillRect(x-35,base-15,70,18)}}
-function runnerFinish(){runnerStop();let d=runnerData(),score=Math.floor(runner.score);d.coins+=runner.coins;d.best=Math.max(d.best,score);d.runs++;saveRunner(d);document.getElementById('runnerPlay').classList.add('hidden');let r=document.getElementById('runnerResult');r.classList.remove('hidden');r.innerHTML=`<h2>Run Over!</h2><div class="runner-card"><h1>${score}</h1><p>Score</p><b>🪙 ${runner.coins} coins collected</b><p>Best score: ${d.best}</p></div><button class="primary" onclick="runnerStart()">▶ RUN AGAIN</button><button class="secondary" onclick="runnerShow('rewards')">🎁 CLAIM REWARDS</button><button class="secondary" onclick="runnerShow('menu')">MAIN MENU</button>`;runnerMenuRefresh()}
 
 renderGames();loadProfile();setInterval(poll,1800);
 </script>
@@ -471,6 +433,28 @@ async def index(request):
     return web.Response(text=HTML, content_type="text/html")
 
 
+async def api_verify_channels(request):
+    uid = authorized(request)
+    application = request.app["telegram_app"]
+    bot = application.bot
+    try:
+        bot_member_dev = await bot.get_chat_member("@Elior_updates", bot.id)
+        bot_member_official = await bot.get_chat_member("@gamers_arena_channel", bot.id)
+        admin_statuses = ("administrator", "creator")
+        if bot_member_dev.status not in admin_statuses or bot_member_official.status not in admin_statuses:
+            return json_response({"joined": False, "message": "The bot must be an administrator in BOTH channels before membership can be checked."}, 503)
+        member_dev = await bot.get_chat_member("@Elior_updates", uid)
+        member_official = await bot.get_chat_member("@gamers_arena_channel", uid)
+        allowed = ("member", "administrator", "creator")
+        joined = member_dev.status in allowed and member_official.status in allowed
+        if not joined:
+            return json_response({"joined": False, "message": "Not verified yet. Please join BOTH channels, return here, and tap I HAVE JOINED again."})
+        return json_response({"joined": True})
+    except Exception:
+        log.exception("Channel membership verification failed")
+        return json_response({"joined": False, "message": "Could not check membership. Make sure the bot is an administrator in both channels, then try again."}, 503)
+
+
 async def api_profile(request):
     uid = authorized(request)
     with db() as c:
@@ -500,7 +484,7 @@ async def api_invite(request):
     data = await request.json()
     special = str(data.get("target_id", "")).strip().upper()
     game = str(data.get("game", ""))[:40]
-    if game not in ("Tic-Tac-Toe", "Bike Race", "Endless Run", "Riddles", "General Knowledge", "Rock Paper Scissors", "Guess the Number", "Word Puzzle", "Dice Game", "Math Challenge", "Memory Challenge", "Mystery Challenge", "Emoji Guessing", "Guess the Word", "Connect Four", "Scrabble", "Fruit Slice"):
+    if game not in ("Tic-Tac-Toe", "Riddles", "General Knowledge", "Math Challenge", "Memory Challenge", "Guess the Word", "Connect Four", "Scrabble", "Fruit Slice"):
         return json_response({"error": "That game is not available for invitations yet."}, 400)
     with db() as c:
         target = c.execute("SELECT tg_id,special_id,last_seen FROM users WHERE special_id=?",
@@ -575,7 +559,7 @@ async def api_result(request):
     game = str(data.get("game", ""))[:40]
     outcome = data.get("outcome")
     opponent = str(data.get("opponent", "Solo"))[:80]
-    if game not in ("Tic-Tac-Toe", "Bike Race", "Riddles", "General Knowledge", "Rock Paper Scissors", "Guess the Number", "Word Puzzle", "Dice Game", "Math Challenge", "Memory Challenge", "Mystery Challenge", "Emoji Guessing", "Endless Run", "Guess the Word", "Connect Four", "Scrabble", "Fruit Slice") or outcome not in ("win", "loss", "draw"):
+    if game not in ("Tic-Tac-Toe", "Riddles", "General Knowledge", "Math Challenge", "Memory Challenge", "Guess the Word", "Connect Four", "Scrabble", "Fruit Slice") or outcome not in ("win", "loss", "draw"):
         return json_response({"error": "Invalid result."}, 400)
     with db() as c:
         # Result request is accepted once per short game result nonce from client session.
@@ -676,6 +660,7 @@ async def post_init(application):
     app["telegram_app"] = application
     app.router.add_get("/", index)
     app.router.add_get("/api/profile", api_profile)
+    app.router.add_post("/api/verify-channels", api_verify_channels)
     app.router.add_post("/api/lookup", api_lookup)
     app.router.add_post("/api/invite", api_invite)
     app.router.add_get("/api/state", api_state)
