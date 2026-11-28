@@ -50,6 +50,7 @@ from telegram.ext import (
 BOT_TOKEN = os.getenv("BOT_TOKEN", "PASTE_BOT_TOKEN_HERE")
 WEBAPP_URL = os.getenv("WEBAPP_URL", "https://YOUR-HTTPS-HOST/")
 SUPPORT_URL = "https://t.me/Gamersx_arena"
+BOT_USERNAME = os.getenv("BOT_USERNAME", "Gamersx_zone_bot").lstrip("@")
 SUPPORT_CHAT_ID = os.getenv("SUPPORT_CHAT_ID", "@Gamersx_arena")
 PORT = int(os.getenv("PORT", "8080"))
 DB_PATH = os.getenv("DB_PATH", "gamers_arena.sqlite3")
@@ -196,12 +197,12 @@ const initData=tg?.initData||'';
 let profile=null,selectedTarget=null,currentGame=null,level='easy',tttBoard=Array(9).fill(''),tttTurn='X',tttBusy=false;
 const games=[
  ['Tic-Tac-Toe','❎','Playable now'],['Bike Race','🏍️','Playable now'],
- ['Riddles','🧩','10-second challenge'],['Spelling Bee','🎧','Listen and spell'],
- ['General Knowledge','🧠','10-second quiz'],['Rock Paper Scissors','✊','Play a round'],
+ ['Riddles','🧩','20-second challenge'],
+ ['General Knowledge','🧠','20-second quiz'],['Rock Paper Scissors','✊','Play a round'],
  ['Guess the Number','🔢','Find the number'],['Word Puzzle','🔤','Unscramble it'],
  ['Dice Game','🎲','Roll to win'],['Math Challenge','➗','Solve quickly'],
  ['Memory Challenge','🧠','Remember the sequence'],['Mystery Challenge','🕵️','Solve the clue'],
- ['Emoji Guessing','😎','Guess the phrase'],['Word Game','📚','Find the word']
+ ['Emoji Guessing','😎','Guess the phrase']
 ];
 function go(page){document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));document.getElementById(page).classList.add('active');document.querySelectorAll('.nav').forEach(n=>n.classList.toggle('active',n.dataset.page===page));if(page==='leaderboard')loadLeaderboard();if(page==='invite')loadInvites();if(page==='dashboard')loadProfile();window.scrollTo(0,0)}
 function toast(msg){const t=document.getElementById('toast');t.innerHTML=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),9000)}
@@ -227,8 +228,8 @@ async function loadInvites(){try{let r=await api('/api/invites');document.getEle
 function shareInvite(){if(!profile)return;const link=profile.invite_link;if(tg?.openTelegramLink)tg.openTelegramLink('https://t.me/share/url?url='+encodeURIComponent(link)+'&text='+encodeURIComponent('Join me on Gamers Arena!'));else navigator.clipboard.writeText(link).then(()=>toast('Invite link copied'))}
 async function poll(){try{let r=await api('/api/state');if(r.invitation){const x=r.invitation;toast(`<b>🎮 ${x.from_id} invited you to play ${x.game}!</b><br><button class="primary" onclick="answerInvite(${x.id},'accept')">AGREE</button><button class="secondary" onclick="answerInvite(${x.id},'deny')">DENY</button>`)} }catch(e){}}
 async function answerInvite(id,answer){try{let r=await api('/api/invitation/respond',{invite_id:id,answer});document.getElementById('toast').classList.remove('show');if(answer==='accept'){toast('Invitation accepted! Game room is ready.');go('arena')}else toast('Invitation declined.')}catch(e){showError(e)}}
-// All short solo games use a visible 10-second round timer.
-let miniTimer=null,miniSeconds=10,miniGameName='',miniAnswer='',miniFinished=false,miniSecret='';
+// All short solo games use a visible 20-second round timer.
+let miniTimer=null,miniSeconds=20,miniGameName='',miniAnswer='',miniFinished=false,miniSecret='';
 const riddles=[
  {q:'What has keys but cannot open locks?',a:'piano'},
  {q:'What gets wetter the more it dries?',a:'towel'},
@@ -243,7 +244,7 @@ const knowledge=[
 ];
 const wordBank=['PLANET','GARDEN','PYTHON','PUZZLE','ORANGE','BRIDGE'];
 function shuffleWord(w){let a=w.split('');for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}if(a.join('')===w)a.reverse();return a.join('')}
-function startMiniGame(name){miniGameName=name;miniFinished=false;miniSeconds=10;clearInterval(miniTimer);go('game');const box=document.getElementById('gameContent');let html=`<h2>${games.find(x=>x[0]===name)?.[1]||'🎮'} ${name}</h2><div class="panel"><b>Time left: <span id="miniTime">10</span>s</b><div style="height:8px;background:#263f5d;border-radius:8px;margin-top:8px;overflow:hidden"><div id="miniBar" style="height:8px;width:100%;background:#31b77b"></div></div></div><div id="miniQuestion" class="panel"></div><div id="miniFeedback" class="muted" style="margin-top:10px"></div><button class="secondary" onclick="startMiniGame('${name}')">New round</button>`;box.innerHTML=html;
+function startMiniGame(name){miniGameName=name;miniFinished=false;miniSeconds=20;clearInterval(miniTimer);go('game');const box=document.getElementById('gameContent');let html=`<h2>${games.find(x=>x[0]===name)?.[1]||'🎮'} ${name}</h2><div class="panel"><b>Time left: <span id="miniTime">20</span>s</b><div style="height:8px;background:#263f5d;border-radius:8px;margin-top:8px;overflow:hidden"><div id="miniBar" style="height:8px;width:100%;background:#31b77b"></div></div></div><div id="miniQuestion" class="panel"></div><div id="miniFeedback" class="muted" style="margin-top:10px"></div><button class="secondary" onclick="startMiniGame('${name}')">New round</button>`;box.innerHTML=html;
  const q=document.getElementById('miniQuestion');
  if(name==='Riddles'){let x=riddles[Math.floor(Math.random()*riddles.length)];miniAnswer=x.a;q.innerHTML=`<h3>Solve this riddle</h3><p>${x.q}</p><input id="miniInput" placeholder="Your answer"><button class="primary" onclick="checkTextAnswer()">SUBMIT</button>`}
  else if(name==='Spelling Bee'){miniAnswer=wordBank[Math.floor(Math.random()*wordBank.length)].toLowerCase();q.innerHTML=`<h3>🎧 Listen carefully</h3><p class="muted">The word will be spoken aloud. It will not be displayed.</p><button class="primary" onclick="speakBeeWord()">🔊 PLAY WORD</button><input id="miniInput" autocomplete="off" placeholder="Type the word you heard"><button class="primary" onclick="checkTextAnswer()">SUBMIT SPELLING</button>`;setTimeout(speakBeeWord,250)}
@@ -257,7 +258,7 @@ function startMiniGame(name){miniGameName=name;miniFinished=false;miniSeconds=10
  else if(name==='Mystery Challenge'){miniAnswer='shadow';q.innerHTML='<h3>I follow you in the light but disappear in the dark. What am I?</h3><input id="miniInput" placeholder="Solve the mystery"><button class="primary" onclick="checkTextAnswer()">SUBMIT</button>'}
  else if(name==='Emoji Guessing'){miniAnswer='rainbow';q.innerHTML='<h3>Guess the word</h3><div style="font-size:48px;text-align:center;padding:14px">🌧️ + ☀️</div><input id="miniInput" placeholder="What appears in the sky?"><button class="primary" onclick="checkTextAnswer()">SUBMIT</button>'}
  startMiniTimer();}
-function startMiniTimer(){miniTimer=setInterval(()=>{if(miniFinished){clearInterval(miniTimer);return}miniSeconds--;let t=document.getElementById('miniTime'),b=document.getElementById('miniBar');if(t)t.textContent=miniSeconds;if(b)b.style.width=(miniSeconds*10)+'%';if(miniSeconds<=0){clearInterval(miniTimer);finishMini(false,'Time is up!')}} ,1000)}
+function startMiniTimer(){miniTimer=setInterval(()=>{if(miniFinished){clearInterval(miniTimer);return}miniSeconds--;let t=document.getElementById('miniTime'),b=document.getElementById('miniBar');if(t)t.textContent=miniSeconds;if(b)b.style.width=(miniSeconds*5)+'%';if(miniSeconds<=0){clearInterval(miniTimer);finishMini(false,'Time is up!')}} ,1000)}
 function speakBeeWord(){if(!('speechSynthesis' in window)){toast('Audio pronunciation is not supported by this browser.');return}speechSynthesis.cancel();let u=new SpeechSynthesisUtterance(miniAnswer);u.lang='en-US';u.rate=.78;speechSynthesis.speak(u)}
 function checkTextAnswer(){let el=document.getElementById('miniInput');if(!el)return;let v=el.value.trim().toLowerCase().replace(/[^a-z0-9]/g,'');let a=miniAnswer.toLowerCase().replace(/[^a-z0-9]/g,'');finishMini(v===a,v===a?'Correct!':'The correct answer was '+miniAnswer.toUpperCase()+'.')}
 function checkChoice(v){finishMini(v===miniAnswer,v===miniAnswer?'Correct answer!':'Not quite. Try another round!')}
@@ -400,7 +401,7 @@ async def api_profile(request):
     uid = authorized(request)
     with db() as c:
         u = c.execute("SELECT * FROM users WHERE tg_id=?", (uid,)).fetchone()
-    bot_name = os.getenv("BOT_USERNAME", "YOUR_BOT_USERNAME")
+    bot_name = BOT_USERNAME
     return json_response({
         "special_id": u["special_id"], "points": u["points"],
         "wins": u["wins"], "losses": u["losses"],
@@ -441,7 +442,7 @@ async def api_invite(request):
     if time.time() - target["last_seen"] > INVITE_OPEN_SECONDS:
         app = request.app["telegram_app"]
         try:
-            bot_username = os.getenv("BOT_USERNAME", "YOUR_BOT_USERNAME")
+            bot_username = BOT_USERNAME
             keyboard = InlineKeyboardMarkup([[
                 InlineKeyboardButton("OPEN INVITATION", url=f"https://t.me/{bot_username}?start=invite_{invite_id}")
             ]])
@@ -500,7 +501,7 @@ async def api_result(request):
     game = str(data.get("game", ""))[:40]
     outcome = data.get("outcome")
     opponent = str(data.get("opponent", "Solo"))[:80]
-    if game not in ("Tic-Tac-Toe", "Bike Race", "Riddles", "Spelling Bee", "General Knowledge", "Rock Paper Scissors", "Guess the Number", "Word Puzzle", "Dice Game", "Math Challenge", "Memory Challenge", "Mystery Challenge", "Emoji Guessing", "Word Game") or outcome not in ("win", "loss", "draw"):
+    if game not in ("Tic-Tac-Toe", "Bike Race", "Riddles", "General Knowledge", "Rock Paper Scissors", "Guess the Number", "Word Puzzle", "Dice Game", "Math Challenge", "Memory Challenge", "Mystery Challenge", "Emoji Guessing") or outcome not in ("win", "loss", "draw"):
         return json_response({"error": "Invalid result."}, 400)
     with db() as c:
         # Result request is accepted once per short game result nonce from client session.
@@ -514,16 +515,37 @@ async def api_result(request):
                   (uid, game, outcome, opponent, time.time()))
         user = c.execute("SELECT special_id FROM users WHERE tg_id=?", (uid,)).fetchone()
         c.commit()
-    # Post a group activity log. Bot must be an administrator/member allowed to post.
+    # Announce each result in the Support group with an inline Mini App button.
     try:
-        if outcome == "win":
-            message = (f"🏆 {user['special_id']} just won {game}!\n"
-                       f"Points added: +{POINTS_PER_WIN}\nGame: {game}")
+        solo = opponent.strip().lower() in ("solo", "computer", "race", "")
+        play_keyboard = InlineKeyboardMarkup([[
+            InlineKeyboardButton("🎮 INLINE PLAY GAME", web_app=WebAppInfo(url=WEBAPP_URL))
+        ]])
+        if outcome == "win" and solo:
+            message = (f"🏆 User {user['special_id']}\n\n"
+                       f"Just won a solo game of {game}!\n\n"
+                       "What are you waiting for?\n"
+                       "Challenge him!")
+        elif outcome == "win":
+            message = (f"🏆 User {user['special_id']}\n\n"
+                       f"Just won against {opponent}!\n\n"
+                       "What are you waiting for?\n"
+                       "Play game!")
+        elif outcome == "loss" and solo:
+            message = (f"😱 User {user['special_id']}\n\n"
+                       f"Lost a solo game of {game}.\n\n"
+                       "OMG WOW!\n\n"
+                       "Then go beat it!")
         elif outcome == "loss":
-            message = f"🎮 {user['special_id']} played {game} and lost.\nGame: {game}"
+            message = (f"😱 User {user['special_id']}\n\n"
+                       f"Lost a game against {opponent}.\n\n"
+                       "OMG WOW!\n\n"
+                       "Then go beat him!")
         else:
-            message = f"🤝 {user['special_id']} drew {game}.\nGame: {game}"
-        await request.app["telegram_app"].bot.send_message(chat_id=SUPPORT_CHAT_ID, text=message)
+            message = (f"🤝 User {user['special_id']} drew a game of {game}.")
+        await request.app["telegram_app"].bot.send_message(
+            chat_id=SUPPORT_CHAT_ID, text=message, reply_markup=play_keyboard
+        )
     except Exception:
         log.exception("Could not post result to support group")
     return json_response({"ok": True})
@@ -613,3 +635,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+
