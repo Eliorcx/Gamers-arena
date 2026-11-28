@@ -26,6 +26,7 @@
 #   memory, mystery and emoji challenges, each with a 10-second round timer
 # - SQLite profiles, points, wins/losses, invitations and leaderboard
 # - Group announcements for completed game results
+# - Original endless-runner game with swipe controls, coins, missions, unlocks and rewards
 
 import asyncio
 import hashlib
@@ -113,6 +114,12 @@ input{width:100%;background:#08192d;border:1px solid #345071;color:white;padding
 .leader{display:grid;grid-template-columns:34px 1fr auto;gap:9px;align-items:center;padding:12px 4px;border-bottom:1px solid #ffffff12}
 .rank{background:#1c3e65;border-radius:10px;text-align:center;padding:8px;font-weight:bold}.leader small{color:var(--muted)}
 .hidden{display:none!important}
+#runnerPage{position:fixed;inset:0;z-index:50;background:#071323;overflow:auto;padding:env(safe-area-inset-top) 12px env(safe-area-inset-bottom)}
+.runner-head{display:flex;justify-content:space-between;align-items:center;padding:8px 4px}.runner-card{background:linear-gradient(145deg,#17385f,#0d1c31);border:1px solid #ffffff18;border-radius:17px;padding:14px;margin:10px 0}
+#runnerCanvas{width:100%;height:min(66vh,620px);display:block;background:#8bc5dc;border-radius:16px;touch-action:none}
+.runner-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}.runner-actions button{padding:13px;border-radius:12px;background:#1c4775;font-weight:800}
+.runner-menu{display:grid;grid-template-columns:repeat(2,1fr);gap:9px}.runner-menu button{padding:14px 8px;border-radius:13px;background:#1b3b60;font-weight:800}
+.runner-small{font-size:12px;color:#b3c8e2}.runner-stat{display:inline-block;margin-right:12px;font-weight:900}
 </style>
 </head>
 <body>
@@ -170,6 +177,18 @@ input{width:100%;background:#08192d;border:1px solid #345071;color:white;padding
   <div id="gameContent"></div>
 </section>
 
+<section id="runnerPage" class="hidden">
+ <div class="runner-head"><b>🏃 ARENA RUNNER</b><button class="secondary" onclick="runnerExit()">✕ EXIT</button></div>
+ <div id="runnerMenu" class="runner-card">
+  <h2>Endless Run</h2><p class="muted">Run as far as you can. Swipe to change lanes, jump and slide. Collect coins and complete missions.</p>
+  <div class="runner-card"><span class="runner-stat">🪙 <span id="menuCoins">0</span></span><span class="runner-stat">🏆 Best: <span id="menuBest">0</span></span></div>
+  <div class="runner-menu"><button onclick="runnerStart()">▶ PLAY</button><button onclick="runnerShow('missions')">🎯 MISSIONS</button><button onclick="runnerShow('characters')">🧍 CHARACTERS</button><button onclick="runnerShow('upgrades')">⚡ UPGRADES</button><button onclick="runnerShow('rewards')">🎁 REWARDS</button><button onclick="runnerExit()">↩ GAME ZONE</button></div>
+  <p class="runner-small">Original Gamers Arena runner. New missions and rewards are saved on this device.</p>
+ </div>
+ <div id="runnerSub" class="runner-card hidden"></div>
+ <div id="runnerPlay" class="hidden"><div class="runner-head"><span>🏆 <b id="runScore">0</b></span><span>🪙 <b id="runCoins">0</b></span><span>BEST <b id="runBest">0</b></span></div><canvas id="runnerCanvas" width="420" height="700"></canvas><p class="runner-small">Swipe ↑ jump · ↓ slide · ← → change lane</p></div>
+ <div id="runnerResult" class="runner-card hidden"></div>
+</section>
 <section id="race" class="page">
   <button class="back" onclick="stopRace();go('dashboard')">← Back to Dashboard</button>
   <h2>🏍️ Bike Race</h2>
@@ -196,7 +215,7 @@ const tg=window.Telegram?.WebApp; if(tg){tg.ready();tg.expand();tg.setHeaderColo
 const initData=tg?.initData||'';
 let profile=null,selectedTarget=null,currentGame=null,level='easy',tttBoard=Array(9).fill(''),tttTurn='X',tttBusy=false;
 const games=[
- ['Tic-Tac-Toe','❎','Playable now'],['Bike Race','🏍️','Playable now'],
+ ['Tic-Tac-Toe','❎','Playable now'],['Bike Race','🏍️','Playable now'],['Endless Run','🏃','Swipe to run forever'],
  ['Riddles','🧩','20-second challenge'],
  ['General Knowledge','🧠','20-second quiz'],['Rock Paper Scissors','✊','Play a round'],
  ['Guess the Number','🔢','Find the number'],['Word Puzzle','🔤','Unscramble it'],
@@ -211,7 +230,7 @@ function showError(e){toast('⚠️ '+e.message)}
 async function loadProfile(){try{profile=await api('/api/profile');document.getElementById('points').textContent=profile.points;document.getElementById('wins').textContent=profile.wins;document.getElementById('losses').textContent=profile.losses;document.getElementById('specialId').textContent=profile.special_id;document.getElementById('inviteLink').value=profile.invite_link}catch(e){showError(e)}}
 async function copyId(){try{await navigator.clipboard.writeText(profile.special_id);toast('Special User ID copied!')}catch(e){if(tg?.showPopup)tg.showPopup({message:'Your ID: '+profile.special_id});else toast('Your ID: '+profile.special_id)}}
 function renderGames(){document.getElementById('gamesGrid').innerHTML=games.map((g,i)=>`<button class="game" onclick="chooseGame(${i})"><span class="emoji">${g[1]}</span><b>${g[0]}</b><small>${g[2]}</small></button>`).join('')}
-function chooseGame(i){const g=games[i];if(i===0){startTicTacToe();return}if(i===1){go('race');startRace();return}startMiniGame(g[0]);}
+function chooseGame(i){const g=games[i];if(g[0]==='Endless Run'){runnerOpen();return}if(i===0){startTicTacToe();return}if(i===1){go('race');startRace();return}startMiniGame(g[0]);}
 function startTicTacToe(){currentGame='Tic-Tac-Toe';tttBoard=Array(9).fill('');tttTurn='X';tttBusy=false;go('game');document.getElementById('gameContent').innerHTML=`<h2>❎ Tic-Tac-Toe</h2><p class="muted">Choose your difficulty.</p><div class="levels"><button class="level selected" onclick="setLevel('easy',this)">Easy</button><button class="level" onclick="setLevel('hard',this)">Hard</button><button class="level" onclick="setLevel('difficult',this)">Difficult</button></div><p class="muted" id="tttStatus">You are X. Tap a square to play.</p><div class="board" id="tttBoard"></div><button class="secondary" onclick="startTicTacToe()">New game</button>`;drawBoard()}
 function setLevel(l,el){level=l;document.querySelectorAll('.level').forEach(x=>x.classList.remove('selected'));el.classList.add('selected')}
 function drawBoard(){document.getElementById('tttBoard').innerHTML=tttBoard.map((v,i)=>`<button class="cell" onclick="tttMove(${i})">${v}</button>`).join('')}
@@ -221,7 +240,7 @@ function computerMove(b,l){let empt=b.map((v,i)=>v?null:i).filter(v=>v!==null);i
 function find(mark){for(const i of empt){let x=b.slice();x[i]=mark;if(winner(x)===mark)return i}return -1}
 let m=find('O');if(m<0&&l!=='easy')m=find('X');if(m<0&&l==='difficult'&&!b[4])m=4;if(m<0&&empt.includes(4))m=4;if(m<0)m=empt[Math.floor(Math.random()*empt.length)];return m}
 async function finishTtt(w){tttBusy=true;let msg=w==='X'?'You won! +10 points':w==='O'?'Computer won this round.':'It is a draw.';document.getElementById('tttStatus').textContent=msg;try{let r=await api('/api/result',{game:'Tic-Tac-Toe',outcome:w==='X'?'win':w==='O'?'loss':'draw',opponent:'Computer'});await loadProfile();toast(msg)}catch(e){showError(e)}}
-async function lookupPlayer(){const id=document.getElementById('targetId').value.trim();const box=document.getElementById('connectResult');box.innerHTML='';try{const p=await api('/api/lookup',{special_id:id});selectedTarget=p;box.innerHTML=`<div class="invitebox"><b>Connected successfully!</b><p class="muted">Player ID: ${p.special_id}</p><p class="muted">Choose a game to invite this player.</p><div class="grid">${games.slice(0,2).map(g=>`<button class="game" onclick="sendInvite('${g[0]}')"><span class="emoji">${g[1]}</span><b>${g[0]}</b></button>`).join('')}</div></div>`}catch(e){box.innerHTML='<p class="muted">Player not found. Check the Special User ID.</p>'}}
+async function lookupPlayer(){const id=document.getElementById('targetId').value.trim();const box=document.getElementById('connectResult');box.innerHTML='';try{const p=await api('/api/lookup',{special_id:id});selectedTarget=p;box.innerHTML=`<div class="invitebox"><b>Connected successfully!</b><p class="muted">Player ID: ${p.special_id}</p><p class="muted">Choose a game to invite this player.</p><div class="grid">${games.map(g=>`<button class="game" onclick="sendInvite('${g[0]}')"><span class="emoji">${g[1]}</span><b>${g[0]}</b></button>`).join('')}</div></div>`}catch(e){box.innerHTML='<p class="muted">Player not found. Check the Special User ID.</p>'}}
 async function sendInvite(game){try{let r=await api('/api/invite',{target_id:selectedTarget.special_id,game});toast('Invitation sent!');}catch(e){showError(e)}}
 async function loadLeaderboard(){try{let r=await api('/api/leaderboard');document.getElementById('leaderboardList').innerHTML=r.players.length?r.players.map((p,i)=>`<div class="leader"><div class="rank">${i+1}</div><div><b>${p.special_id}</b><br><small>${p.wins} wins · ${p.losses} losses</small></div><b>${p.points} pts</b></div>`).join(''):'No players yet.'}catch(e){showError(e)}}
 async function loadInvites(){try{let r=await api('/api/invites');document.getElementById('inviteCount').textContent=r.count}catch(e){showError(e)}}
@@ -284,6 +303,31 @@ function holdButton(id,down,up){const el=document.getElementById(id);el.addEvent
 holdButton('leftBtn',()=>race.lane=Math.max(-1,race.lane-1),()=>{});holdButton('rightBtn',()=>race.lane=Math.min(1,race.lane+1),()=>{});holdButton('gasBtn',()=>race.gas=true,()=>race.gas=false);holdButton('brakeBtn',()=>race.braking=true,()=>race.braking=false);
 setInterval(()=>{if(race.running){if(race.gas)race.speed=Math.min(180,race.speed+2.4);else if(race.braking)race.speed=Math.max(0,race.speed-4);else race.speed=Math.max(20,race.speed-.35)}},60);
 window.addEventListener('resize',()=>{if(race.running)resizeRaceCanvas()});
+
+// Original endless runner: swipe-only controls, endless procedural track, local missions/unlocks.
+let runner={active:false,raf:0,last:0,lane:0,playerY:0,jump:0,slide:0,speed:5,score:0,coins:0,objects:[],spawn:0,over:false};
+const runnerStoreKey='ga_runner_v1';
+function runnerData(){try{return JSON.parse(localStorage.getItem(runnerStoreKey))||{coins:0,best:0,runs:0,characters:['Rookie'],character:'Rookie',boost:0,claimed:[]}}catch(e){return {coins:0,best:0,runs:0,characters:['Rookie'],character:'Rookie',boost:0,claimed:[]}}}
+function saveRunner(d){localStorage.setItem(runnerStoreKey,JSON.stringify(d))}
+function runnerOpen(){document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));document.getElementById('runnerPage').classList.remove('hidden');runnerMenuRefresh();runnerShow('menu')}
+function runnerExit(){runnerStop();document.getElementById('runnerPage').classList.add('hidden');go('arena')}
+function runnerShow(which){runnerStop();const menu=document.getElementById('runnerMenu'),sub=document.getElementById('runnerSub'),play=document.getElementById('runnerPlay'),result=document.getElementById('runnerResult');[menu,sub,play,result].forEach(x=>x.classList.add('hidden'));if(which==='menu'){menu.classList.remove('hidden');runnerMenuRefresh();return}sub.classList.remove('hidden');let d=runnerData(),html='';
+ if(which==='missions'){html='<h3>🎯 Missions</h3><p>Run 500 metres · Reward: 30 coins</p><p>Collect 25 coins in one run · Reward: 20 coins</p><p>Complete 3 runs · Reward: 25 coins</p><button class="primary" onclick="runnerShow(\'menu\')">BACK</button>'}
+ if(which==='characters'){html='<h3>🧍 Characters</h3><p>Rookie — unlocked</p><p>Street Star — 150 coins</p><p>Neon Runner — 300 coins</p><button class="primary" onclick="runnerBuyCharacter(\'Street Star\',150)">UNLOCK STREET STAR</button><button class="primary" onclick="runnerBuyCharacter(\'Neon Runner\',300)">UNLOCK NEON RUNNER</button><button class="secondary" onclick="runnerShow(\'menu\')">BACK</button>'}
+ if(which==='upgrades'){html='<h3>⚡ Upgrades</h3><p>Coin magnet upgrade · 100 coins</p><p>Score multiplier upgrade · 200 coins</p><button class="primary" onclick="runnerBuyUpgrade(100,\'magnet\')">BUY COIN MAGNET</button><button class="primary" onclick="runnerBuyUpgrade(200,\'multiplier\')">BUY SCORE BOOST</button><button class="secondary" onclick="runnerShow(\'menu\')">BACK</button>'}
+ if(which==='rewards'){html=`<h3>🎁 Rewards</h3><p>Wallet coins: <b>${d.coins}</b></p><p>Best run: <b>${d.best}</b></p><p>Runs completed: <b>${d.runs}</b></p><p class="runner-small">Rewards are in-game coins and unlocks; they are not cash or Telegram Stars.</p><button class="secondary" onclick="runnerShow('menu')">BACK</button>`}
+ sub.innerHTML=html;}
+function runnerMenuRefresh(){let d=runnerData();document.getElementById('menuCoins').textContent=d.coins;document.getElementById('menuBest').textContent=d.best}
+function runnerBuyCharacter(name,cost){let d=runnerData();if(d.characters.includes(name)){d.character=name;saveRunner(d);toast(name+' selected');return}if(d.coins<cost){toast('Not enough coins yet');return}d.coins-=cost;d.characters.push(name);d.character=name;saveRunner(d);runnerShow('characters');toast(name+' unlocked!')}
+function runnerBuyUpgrade(cost,key){let d=runnerData();if(d[key]){toast('Already upgraded');return}if(d.coins<cost){toast('Not enough coins yet');return}d.coins-=cost;d[key]=true;saveRunner(d);runnerShow('upgrades');toast('Upgrade purchased!')}
+function runnerStart(){const d=runnerData();runner={active:true,raf:0,last:0,lane:0,jump:0,slide:0,speed:5,score:0,coins:0,objects:[],spawn:0,over:false};document.getElementById('runnerMenu').classList.add('hidden');document.getElementById('runnerSub').classList.add('hidden');document.getElementById('runnerResult').classList.add('hidden');document.getElementById('runnerPlay').classList.remove('hidden');runnerDraw();runner.raf=requestAnimationFrame(runnerLoop)}
+function runnerStop(){runner.active=false;if(runner.raf)cancelAnimationFrame(runner.raf);runner.raf=0}
+function runnerSwipe(dx,dy){if(!runner.active)return;if(Math.abs(dx)>Math.abs(dy)){runner.lane=Math.max(-1,Math.min(1,runner.lane+(dx>0?1:-1)))}else if(dy<0){runner.jump=24;runner.slide=0}else{runner.slide=22;runner.jump=0}}
+let runnerTouch=null;const rc=document.getElementById('runnerCanvas');rc.addEventListener('pointerdown',e=>{runnerTouch={x:e.clientX,y:e.clientY};rc.setPointerCapture?.(e.pointerId)});rc.addEventListener('pointerup',e=>{if(!runnerTouch)return;runnerSwipe(e.clientX-runnerTouch.x,e.clientY-runnerTouch.y);runnerTouch=null});
+function runnerLoop(ts){if(!runner.active)return;let dt=Math.min(2,(ts-runner.last||16)/16);runner.last=ts;runner.score+=runner.speed*.12*dt;runner.speed=Math.min(13,5+runner.score/500);runner.spawn-=dt;if(runner.spawn<=0){let lane=Math.floor(Math.random()*3)-1;let type=Math.random()<.24?'coin':(Math.random()<.55?'barrier':'train');runner.objects.push({lane,y:-50,type,hit:false});runner.spawn=Math.max(20,48-runner.speed*2)}if(runner.jump>0)runner.jump-=dt;if(runner.slide>0)runner.slide-=dt;for(const o of runner.objects){o.y+=runner.speed*dt*5;if(!o.hit&&o.y>530&&o.y<630&&o.lane===runner.lane){if(o.type==='coin'){o.hit=true;runner.coins++}else if(runner.jump<=0&&runner.slide<=0){runnerFinish();return}else{o.hit=true}}}runner.objects=runner.objects.filter(o=>o.y<760&&!o.hit);runnerDraw();document.getElementById('runScore').textContent=Math.floor(runner.score);document.getElementById('runCoins').textContent=runner.coins;document.getElementById('runBest').textContent=runnerData().best;runner.raf=requestAnimationFrame(runnerLoop)}
+function runnerDraw(){let c=rc.getContext('2d'),w=rc.width,h=rc.height;c.clearRect(0,0,w,h);let sky=c.createLinearGradient(0,0,0,h);sky.addColorStop(0,'#76b9d2');sky.addColorStop(.42,'#d4e6d2');sky.addColorStop(.43,'#3e7657');sky.addColorStop(1,'#183e35');c.fillStyle=sky;c.fillRect(0,0,w,h);c.fillStyle='#343b45';c.beginPath();c.moveTo(w*.25,0);c.lineTo(w*.75,0);c.lineTo(w*.98,h);c.lineTo(w*.02,h);c.closePath();c.fill();c.strokeStyle='#d6d7c8';c.lineWidth=5;c.beginPath();c.moveTo(w*.5,0);c.lineTo(w*.5,h);c.stroke();for(let y=80;y<h;y+=100){c.strokeStyle='#ffffff45';c.lineWidth=3;c.beginPath();c.moveTo(w*.25,y);c.lineTo(w*.75,y);c.stroke()}for(const o of runner.objects){let x=w*(.5+o.lane*.19),sz=20+o.y*.045;if(o.type==='coin'){c.fillStyle='#ffd84a';c.beginPath();c.arc(x,o.y,sz*.45,0,Math.PI*2);c.fill()}else{c.fillStyle=o.type==='train'?'#d24e48':'#e9a13a';c.fillRect(x-sz*.65,o.y-sz,sz*1.3,sz*1.5);c.fillStyle='#fff7';c.fillRect(x-sz*.35,o.y-sz*.7,sz*.7,sz*.35)}}let x=w*(.5+runner.lane*.19),base=h*.82-(runner.jump>0?Math.sin((24-runner.jump)/24*Math.PI)*100:0);c.font='58px Arial';c.textAlign='center';c.fillText('🏃',x,base);if(runner.slide>0){c.fillStyle='#ffffff55';c.fillRect(x-35,base-15,70,18)}}
+function runnerFinish(){runnerStop();let d=runnerData(),score=Math.floor(runner.score);d.coins+=runner.coins;d.best=Math.max(d.best,score);d.runs++;saveRunner(d);document.getElementById('runnerPlay').classList.add('hidden');let r=document.getElementById('runnerResult');r.classList.remove('hidden');r.innerHTML=`<h2>Run Over!</h2><div class="runner-card"><h1>${score}</h1><p>Score</p><b>🪙 ${runner.coins} coins collected</b><p>Best score: ${d.best}</p></div><button class="primary" onclick="runnerStart()">▶ RUN AGAIN</button><button class="secondary" onclick="runnerShow('rewards')">🎁 CLAIM REWARDS</button><button class="secondary" onclick="runnerShow('menu')">MAIN MENU</button>`;runnerMenuRefresh()}
+
 renderGames();loadProfile();setInterval(poll,1800);
 </script>
 </body></html>"""
@@ -426,7 +470,7 @@ async def api_invite(request):
     data = await request.json()
     special = str(data.get("target_id", "")).strip().upper()
     game = str(data.get("game", ""))[:40]
-    if game not in ("Tic-Tac-Toe", "Bike Race"):
+    if game not in ("Tic-Tac-Toe", "Bike Race", "Endless Run", "Riddles", "General Knowledge", "Rock Paper Scissors", "Guess the Number", "Word Puzzle", "Dice Game", "Math Challenge", "Memory Challenge", "Mystery Challenge", "Emoji Guessing"):
         return json_response({"error": "That game is not available for invitations yet."}, 400)
     with db() as c:
         target = c.execute("SELECT tg_id,special_id,last_seen FROM users WHERE special_id=?",
@@ -501,7 +545,7 @@ async def api_result(request):
     game = str(data.get("game", ""))[:40]
     outcome = data.get("outcome")
     opponent = str(data.get("opponent", "Solo"))[:80]
-    if game not in ("Tic-Tac-Toe", "Bike Race", "Riddles", "General Knowledge", "Rock Paper Scissors", "Guess the Number", "Word Puzzle", "Dice Game", "Math Challenge", "Memory Challenge", "Mystery Challenge", "Emoji Guessing") or outcome not in ("win", "loss", "draw"):
+    if game not in ("Tic-Tac-Toe", "Bike Race", "Riddles", "General Knowledge", "Rock Paper Scissors", "Guess the Number", "Word Puzzle", "Dice Game", "Math Challenge", "Memory Challenge", "Mystery Challenge", "Emoji Guessing", "Endless Run") or outcome not in ("win", "loss", "draw"):
         return json_response({"error": "Invalid result."}, 400)
     with db() as c:
         # Result request is accepted once per short game result nonce from client session.
@@ -635,4 +679,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-
